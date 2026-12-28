@@ -1,0 +1,18 @@
+name = "nlocdomain"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nlocdomain-db"
+database_id = "00000000000000000000000000000000"
+
+[vars]
+# Noxc OAuth 授权服务器（只读 scope，绝不下发写权限）
+NOXC_ORIGIN = "https://noxc.uk"
+# 本站对外地址；回调为 SITE_ORIGIN + /auth/noxc/callback
+SITE_ORIGIN = "https://nloc.im"
+ROOT_SUFFIX = "nloc.im"
+# 可选：首次启动时用环境变量给 OAuth 凭据；之后可在「站点设置」里改（settings 表优先）
+# NOXC_CLIENT_ID = ""
+# NOXC_CLIENT_SECRET = ""
