@@ -76,7 +76,7 @@ export const JS = String.raw`
  function renderDomains(){
   var tb=$('#domainRows');if(!tb)return;
   tb.innerHTML=domains.map(function(d){return '<tr><td><a class="mono" href="#" data-open="'+E(d.fqdn)+'" style="color:var(--ink);font-weight:600">'+E(d.fqdn)+'</a></td>'+
-   '<td>'+badge(d.status)+'</td><td><span class="badge'+(d.source==='noxc'?' noxc':'')+'">'+(d.source==='noxc'?'Noxc 转移':'本站注册')+'</span></td>'+
+   '<td>'+badge(d.status)+'</td><td><span class="badge'+(d.source==='noxc'?' noxc':'')+'">'+(d.source==='noxc'?'Noxc 转移':(en()?'Registered here':'本站注册'))+'</span></td>'+
    '<td>'+fmt(d.created_at)+'</td><td>'+fmt(d.expires_at)+'</td>'+
    '<td><button class="btn sm" data-rec="'+E(d.fqdn)+'">记录</button> <button class="btn sm danger" data-del="'+E(d.fqdn)+'">释放</button></td></tr>'}).join('');
   $('#domainEmpty').classList.toggle('hide',domains.length>0);
@@ -93,7 +93,7 @@ export const JS = String.raw`
   if($('#recentEmpty'))$('#recentEmpty').classList.toggle('hide',domains.length>0);
   if($('#recDomain'))$('#recDomain').innerHTML=domains.map(function(d){return '<option value="'+E(d.fqdn)+'">'+E(d.fqdn)+'</option>'}).join('');
  }
- function refresh(){return api('/api/domains').then(function(r){domains=r.domains||[];renderDomains();
+ function refresh(){return api('/api/domains').then(function(r){domains=r.items||r.domains||[];renderDomains();
   var fq=$('#recDomain')?$('#recDomain').value:'';if(fq)return loadRecords();})}
  function fillDomainSelect(){if(!$('#recDomain'))return;if(!$('#recDomain').value&&domains.length)$('#recDomain').value=domains[0].fqdn;loadRecords()}
  function loadRecords(){
@@ -101,24 +101,26 @@ export const JS = String.raw`
   return api('/api/domains/'+encodeURIComponent(fq)+'/records').then(function(r){
    var rows=r.records||[];
    if($('#recRows'))$('#recRows').innerHTML=rows.map(function(x){return '<tr><td><span class="badge">'+E(x.type)+'</span></td><td class="mono">'+E(x.name)+'</td>'+
-    '<td class="mono" style="word-break:break-all">'+E(x.value)+'</td><td>'+E(x.ttl)+'</td><td><button class="btn sm danger" data-rm="'+x.id+'">×</button></td></tr>'}).join('');
+    '<td class="mono" style="word-break:break-all">'+E(x.content||x.value||'')+'</td><td>'+E(x.ttl)+'</td><td><button class="btn sm danger" data-rm="'+x.id+'">×</button></td></tr>'}).join('');
    if($('#recEmpty'))$('#recEmpty').classList.toggle('hide',rows.length>0);
    if($('#recCount'))$('#recCount').textContent=(en()?'':'共 ')+rows.length+(en()?' records':' 条记录');
    if($('#stRecords'))$('#stRecords').textContent=rows.length;
+   if(r.dnsNote)msg('#recMsg',r.dnsNote,true);
    $$('[data-rm]').forEach(function(b){b.addEventListener('click',function(){
     fetch('/api/domains/'+encodeURIComponent(fq)+'/records/'+b.dataset.rm,{method:'DELETE',headers:{'Origin':origin()}}).then(loadRecords)})});
   });
  }
  if($('#btnReg'))$('#btnReg').addEventListener('click',function(){
   post('/api/domains',{label:$('#regLabel').value.trim()}).then(function(r){
-   msg('#regMsg',r.success?(en()?'Registered ':'已注册 ')+r.domain:r.error,!r.success);
+   msg('#regMsg',r.success?(en()?'Registered ':'已注册 ')+(r.fqdn||r.domain||''):(r.error||r.message||'注册失败'),!r.success);
    if(r.success){$('#regLabel').value='';refresh()}})});
  if($('#recDomain'))$('#recDomain').addEventListener('change',loadRecords);
  if($('#btnRec'))$('#btnRec').addEventListener('click',function(){
   var fq=$('#recDomain').value;if(!fq){msg('#recMsg',en()?'Choose a domain first':'请先选择域名',true);return}
   var p=$('#recPrio')?$('#recPrio').value.trim():'';
   post('/api/domains/'+encodeURIComponent(fq)+'/records',{type:$('#recType').value,name:$('#recName').value||'@',value:$('#recValue').value,ttl:Number($('#recTtl').value),priority:p?Number(p):null})
-   .then(function(r){msg('#recMsg',r.success?(en()?'Added ':'已添加 ')+r.added:r.error,!r.success);if(r.success){$('#recValue').value='';loadRecords()}})});
+   .then(function(r){msg('#recMsg',r.success?((en()?'Added ':'已添加 ')+r.added+(r.dnsNote?' · '+r.dnsNote:'')):(r.error||'添加失败'),!r.success);
+    if(r.success){$('#recValue').value='';$('#btnRec').disabled=true;setTimeout(function(){$('#btnRec').disabled=false},900);loadRecords()}})});
  function preview(){
   var fq=$('#trFqdn').value.trim().toLowerCase();
   if(!fq){msg('#trMsg',en()?'Enter a domain':'请填写要转移的域名',true);return Promise.resolve(null)}

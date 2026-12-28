@@ -52,6 +52,12 @@ check(app.includes('/api/netloc/token') && !code.includes('client_secret'), 'B9 
 check(app.includes('netlocConfig(c)'), 'B10 品牌/后缀/双源状态从 Noxc /config 读');
 check(app.includes('cfg.redirectUris') && app.includes('flow.redirectUri'), 'B14 登录回调以后台配置为唯一真源');
 check(ui.includes('oauthAppRegistered'), 'B15 后台连接状态显示 OAuth 应用登记情况');
+check(ui.includes('r.items||r.domains'), 'B16 域名列表读真实 /api/netloc/domains 的 items 字段');
+check(ui.includes('x.content||x.value'), 'B17 记录值读真实 dns_records 的 content 字段');
+check(ui.includes('r.fqdn||r.domain'), 'B18 注册结果读真实 createDomainCore 的 fqdn 字段');
+check(ui.includes('dnsNote'), 'B19 权威 DNS 未接通时明确提示，不把存表冒充生效');
+const b7 = ui.replace('r.items||r.domains', 'r.domains');
+check(b7 !== ui, 'F7 字段名回退会被 B16 抓到');
 check(app.includes("return 'https://nic.nloc.im'"), 'B11 Netloc 站点兜底地址 nic.nloc.im');
 check(ui.includes('https://nic.299282.xyz') && ui.includes('https://nic.nloc.im/auth/noxc/callback'), 'B12 页面链接与回调指向真实域名');
 check(readme.includes('nic.299282.xyz') && readme.includes('nic.nloc.im'), 'B13 README 标注官网与 Netloc 站点');
