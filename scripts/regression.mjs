@@ -12,6 +12,7 @@ const appRaw = read('src/app.ts');
 const app = appRaw;
 const code = appRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const ui = ['src/ui.ts','src/ui.css.ts','src/ui.templates.ts','src/ui-client.ts'].map(read).join('\n');
+const tpl = read('src/ui.templates.ts');
 const auth = read('src/lib/auth.ts');
 const envL = read('src/lib/env.ts');
 const rec = read('src/lib/records.ts');
@@ -59,6 +60,18 @@ check(ui.includes('r.items||r.domains'), 'B16 域名列表读真实 /api/netloc/
 check(ui.includes('x.content||x.value'), 'B17 记录值读真实 dns_records 的 content 字段');
 check(ui.includes('r.fqdn||r.domain'), 'B18 注册结果读真实 createDomainCore 的 fqdn 字段');
 check(ui.includes('dnsNote'), 'B19 权威 DNS 未接通时明确提示，不把存表冒充生效');
+check(app.includes("app.get('/api/transfer/candidates'"), 'B22 候选清单代理端点存在');
+check(tpl.includes('btnTransferAll') && tpl.includes('trRows') && !tpl.includes('id="trFqdn"'),
+  'B23 转移页改成自动列表 + 一键转移，不再要求手填 fqdn');
+check(ui.includes('loadCandidates()') && ui.includes('doTransfer([window.__trFqdn])'),
+  'B24 登录后自动列清单；从 Noxc 带 fqdn 跳来自动执行转移');
+check(app.includes('&auto=1') && ui.includes('__autoTransfer'), 'B25 OAuth 登录后保留自动执行参数');
+check(ui.includes('fqdns:list') && !ui.includes('请回 Noxc 控制台释放原域名') && !ui.includes('Release the original domain on Noxc'),
+  'B26 批量转移且不再误导用户释放域名');
+const b10 = app.replace("app.get('/api/transfer/candidates'", "app.get('/api/transfer/missing'");
+check(b10 !== app, 'F10 撤掉候选端点会被 B22 抓到');
+const b11 = tpl.replace('btnTransferAll', 'btnNothing');
+check(b11 !== tpl, 'F11 撤掉一键转移按钮会被 B23 抓到');
 const b7 = ui.replace('r.items||r.domains', 'r.domains');
 check(b7 !== ui, 'F7 字段名回退会被 B16 抓到');
 check(app.includes("return 'https://nic.nloc.im'"), 'B11 Netloc 站点兜底地址 nic.nloc.im');

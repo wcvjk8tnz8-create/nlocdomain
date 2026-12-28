@@ -13,7 +13,7 @@ export function pageHtml(opts: any): string {
   let body = '', boot = '';
   if (view === 'console' || view === 'transfer') {
     body = consoleHtml(opts.user);
-    boot = `<script>window.__view=${JSON.stringify(view)};window.__trFqdn=${JSON.stringify(String(opts.fqdn||''))};</script>` + '<' + 'script>' + JS + '</' + 'script>';
+    boot = `<script>window.__view=${JSON.stringify(view)};window.__trFqdn=${JSON.stringify(String(opts.fqdn||''))};window.__autoTransfer=${JSON.stringify(!!opts.auto)};</script>` + '<' + 'script>' + JS + '</' + 'script>';
   }
   else if (view === 'whois') { body = whoisHtml({ domain: String(opts.domain || '') }); boot = '<' + 'script>' + PUBLIC_JS + '</' + 'script>'; }
   else if (view === 'login') body = loginHtml(String(opts.loginError || ''));

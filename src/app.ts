@@ -95,10 +95,13 @@ app.get('/console', async (c) => {
 app.get('/whois', async (c) => c.html(pageHtml({ view: 'whois', cfg: await netlocConfig(c),
   domain: String(c.req.query('domain') || '') })));
 app.get('/transfer', async (c) => {
-  const fqdn = String(c.req.query('fqdn') || '').toLowerCase();
+  const fqdn = String(c.req.query('fqdn') || '').toLowerCase().slice(0, 253);
+  const auto = /^(1|true|yes)$/i.test(String(c.req.query('auto') || '')) && !!fqdn;
+  /* 从 Noxc 域名详情带 fqdn 跳来：先 OAuth 登录，回来自动执行这一个域名的转移 */
+  const next = '/transfer?fqdn=' + encodeURIComponent(fqdn) + (auto ? '&auto=1' : '');
   if (!cookie(c.req.raw, COOKIE_TOKEN))
-    return c.redirect('/auth/noxc?next=' + encodeURIComponent('/transfer?fqdn=' + encodeURIComponent(fqdn)), 302);
-  return c.html(pageHtml({ view: 'transfer', cfg: await netlocConfig(c), fqdn }));
+    return c.redirect('/auth/noxc?next=' + encodeURIComponent(next), 302);
+  return c.html(pageHtml({ view: 'transfer', cfg: await netlocConfig(c), fqdn, auto }));
 });
 
 /* ── Noxc OAuth：本站只管 PKCE，不碰 client_secret ─────────────── */
@@ -173,6 +176,7 @@ app.post('/api/domains/:fqdn/records', async (c) => proxy(c, '/domains/' + encod
 app.delete('/api/domains/:fqdn/records/:id', async (c) => proxy(c,
   '/domains/' + encodeURIComponent(c.req.param('fqdn')) + '/records/' + c.req.param('id'), { method: 'DELETE' }));
 app.get('/api/transfer/preview', async (c) => proxy(c, '/transfer/preview'));
+app.get('/api/transfer/candidates', async (c) => proxy(c, '/transfer/candidates'));
 app.post('/api/transfer', async (c) => proxy(c, '/transfer',
   { method: 'POST', body: JSON.stringify(await c.req.json().catch(() => ({}))) }));
 app.get('/api/admin/settings', async (c) => proxy(c, '/admin/settings'));

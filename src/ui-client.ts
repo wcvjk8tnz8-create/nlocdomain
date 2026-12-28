@@ -54,7 +54,12 @@ export const JS = String.raw`
   if(v==='domains')renderDomains();
   if(v==='records')fillDomainSelect();
   if(v==='settings')loadSettings();
-  if(v==='transfer'&&window.__trFqdn){$('#trFqdn').value=window.__trFqdn;preview();}
+  if(v==='transfer'){
+   loadCandidates().then(function(r){
+    if(window.__trFqdn&&window.__autoTransfer)doTransfer([window.__trFqdn]);
+    else if(window.__trFqdn)msg('#trMsg',en()?'Domain from Noxc: ':'来自 Noxc 的域名：'+window.__trFqdn,false);
+   });
+  }
   try{history.replaceState(null,'','#!( '+v+' )'.replace('!( ','').replace(' )',''))}catch(e){}
   applyLang();
  }
@@ -121,20 +126,36 @@ export const JS = String.raw`
   post('/api/domains/'+encodeURIComponent(fq)+'/records',{type:$('#recType').value,name:$('#recName').value||'@',value:$('#recValue').value,ttl:Number($('#recTtl').value),priority:p?Number(p):null})
    .then(function(r){msg('#recMsg',r.success?((en()?'Added ':'已添加 ')+r.added+(r.dnsNote?' · '+r.dnsNote:'')):(r.error||'添加失败'),!r.success);
     if(r.success){$('#recValue').value='';$('#btnRec').disabled=true;setTimeout(function(){$('#btnRec').disabled=false},900);loadRecords()}})});
- function preview(){
-  var fq=$('#trFqdn').value.trim().toLowerCase();
-  if(!fq){msg('#trMsg',en()?'Enter a domain':'请填写要转移的域名',true);return Promise.resolve(null)}
-  return api('/api/transfer/preview?fqdn='+encodeURIComponent(fq)).then(function(r){
-   if($('#ts2'))$('#ts2').classList.add('on');
-   msg('#trMsg',r.eligible?((en()?'Eligible: ':'可转移：')+r.fqdn+(r.noxcAccount?' · '+r.noxcAccount:'')):r.reason,!r.eligible);
-   return r})}
- if($('#btnPreview'))$('#btnPreview').addEventListener('click',preview);
- if($('#btnTransfer'))$('#btnTransfer').addEventListener('click',function(){
-  preview().then(function(p){if(!p||!p.eligible)return;
-   post('/api/transfer',{fqdn:$('#trFqdn').value.trim().toLowerCase()}).then(function(r){
-    if($('#ts3'))$('#ts3').classList.toggle('on',!!r.success);
-    msg('#trMsg',r.success?((en()?'Transferred: ':'转移成功：')+r.transferred+' · '+(en()?'Release the original domain on Noxc':'请回 Noxc 控制台释放原域名')):r.error,!r.success);
-    if(r.success)refresh()})})});
+ /* ── 域名转移：登录后自动列 Noxc 名下域名，勾选即一键转移 ── */
+ function loadCandidates(){
+  return api('/api/transfer/candidates').then(function(r){
+   var items=r.items||[];
+   var tb=$('#trRows');
+   if(tb)tb.innerHTML=items.map(function(x){
+    return '<tr><td><input type="checkbox" data-tr="'+E(x.fqdn)+'"'+(x.transferred?' disabled':'')+' style="width:18px;height:18px"></td>'+
+     '<td class="mono">'+E(x.fqdn)+'</td><td>'+badge(x.status)+'</td>'+
+     '<td>'+(x.transferred?'<span class="badge ok"><span class="dot"></span>'+(en()?'Transferred':'已转移')+'</span>':'<span class="badge warn"><span class="dot"></span>'+(en()?'Pending':'待转移')+'</span>')+'</td></tr>';
+   }).join('');
+   if($('#trEmpty'))$('#trEmpty').classList.toggle('hide',items.length>0);
+   if($('#ts2'))$('#ts2').classList.toggle('on',items.length>0);
+   if(r.account)msg('#trMsg','',false);
+   return r;
+  });
+ }
+ function doTransfer(list){
+  if(!list.length){msg('#trMsg',en()?'Select at least one domain':'请先勾选域名',true);return Promise.resolve(null)}
+  return post('/api/transfer',{fqdns:list}).then(function(r){
+   var n=(r.transferred||[]).length;
+   msg('#trMsg',r.success?((en()?'Transferred ':'已转移 ')+n+(en()?' domains':' 个域名')+(r.note?' · '+r.note:'')):(r.error||'转移失败'),!r.success);
+   if($('#ts3'))$('#ts3').classList.toggle('on',!!r.success&&n>0);
+   if(r.success)return Promise.all([loadCandidates(),refresh()]);
+  });
+ }
+ if($('#btnTransferAll'))$('#btnTransferAll').addEventListener('click',function(){
+  var sel=$$('[data-tr]').filter(function(x){return x.checked&&!x.disabled}).map(function(x){return x.dataset.tr});
+  doTransfer(sel);
+ });
+ if($('#btnReloadTr'))$('#btnReloadTr').addEventListener('click',loadCandidates);
  if($('#btnWhois'))$('#btnWhois').addEventListener('click',function(){
   var d=$('#wDomain').value.trim().toLowerCase();
   if(!d){msg('#wMsg',en()?'Enter a domain':'请填写域名',true);return}

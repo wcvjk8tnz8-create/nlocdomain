@@ -71,7 +71,7 @@ export function homeHtml(u: any): string {
     <div class="metric"><small data-en="DNS PROVIDER">DNS 服务商</small><b style="font-size:17px">Spaceship</b></div>
   </div>
   <div class="card" style="margin-top:18px"><div class="cardhead"><h2 data-en="Migration notice">迁移公告</h2><span class="badge noxc">noxc → Netloc</span></div>
-    <p class="hint" data-en="nloc.im has moved to Netloc. If you hold a .nloc.im domain on Noxc, sign in with your Netloc account (your Noxc account) first, then complete the transfer in the console. After that, release the original domain on Noxc to avoid duplicates.">nloc.im 已转移至 Netloc。若你在 Noxc 持有 .nloc.im 域名，需先登录 Netloc 账号（使用 Noxc 账号登录），再在控制台「域名转移」中完成转移。完成后请回 Noxc 控制台释放原域名，避免两边同时占用。</p>
+    <p class="hint" data-en="nloc.im has moved to Netloc. If you hold a .nloc.im domain on Noxc, sign in with your Noxc account and the transfer page will list your domains automatically. Nothing is copied or released on Noxc.">nloc.im 已转移至 Netloc。若你在 Noxc 持有 .nloc.im 域名，用 Noxc 账号登录后，转移页会自动列出并一键接管；数据不搬库，不需要回 Noxc 释放原域名。</p>
     <div class="row" style="margin-top:14px"><a class="btn pri" href="/transfer" data-en="Start transfer →">前往域名转移 →</a><a class="btn" href="https://nic.299282.xyz/" target="_blank" rel="noopener" data-en="Noxc main site ↗">Noxc 主站 ↗</a></div>
   </div>
 </div></section>
@@ -237,20 +237,22 @@ export function consoleHtml(u: any): string {
     <button class="btn pri" id="btnRec" data-en="Add record">添加记录</button><div class="msg" id="recMsg"></div></div></div></div>
 </div>
 <div id="vTransfer" class="hide">
-  <h1 class="h1" data-en="Domain transfer">域名转移</h1><p class="sub" data-en="Move .nloc.im domains from Noxc to Netloc">把 Noxc 名下的 .nloc.im 域名转移到 Netloc</p>
-  <div class="steps"><div class="step on" id="ts1"><b>01</b><span data-en="Signed in with Netloc account">已登录 Netloc 账号</span></div>
-    <div class="step" id="ts2"><b>02</b><span data-en="Check ownership on Noxc">向 Noxc 核验归属</span></div>
-    <div class="step" id="ts3"><b>03</b><span data-en="Confirm transfer">确认转移</span></div></div>
-  <div class="card"><div class="cardhead"><h2 data-en="Transfer a domain">转移域名</h2><span class="badge noxc">noxc → Netloc</span></div>
-    <p class="hint" data-en="Requires a signed-in Netloc account (your Noxc account). Ownership is verified against Noxc's read-only userinfo endpoint on both preview and execution. After transfer, release the original domain on Noxc.">需要登录 Netloc 账号（使用 Noxc 账号登录）。本站通过 Noxc OAuth 的只读接口核验该域名属于当前账号，预览与执行都会重新核验。转移完成后请回 Noxc 控制台释放原域名。</p>
-    <div class="row" style="margin-top:16px"><input class="f" id="trFqdn" placeholder="例如 myblog.nloc.im" style="flex:1;min-width:200px"><button class="btn" id="btnPreview" data-en="Check eligibility">检查可转移性</button><button class="btn pri" id="btnTransfer" data-en="Transfer">确认转移</button></div>
+  <h1 class="h1" data-en="Domain transfer">域名转移</h1><p class="sub" data-en="Sign in with your Noxc account and move your .nloc.im domains here">用 Noxc 账号登录后，直接把名下 .nloc.im 域名交给 Netloc</p>
+  <div class="steps"><div class="step on" id="ts1"><b>01</b><span data-en="Signed in with Noxc account">已用 Noxc 账号登录</span></div>
+    <div class="step" id="ts2"><b>02</b><span data-en="List domains on Noxc">列出 Noxc 名下域名</span></div>
+    <div class="step" id="ts3"><b>03</b><span data-en="Transfer">完成转移</span></div></div>
+  <div class="card"><div class="cardhead"><h2 data-en="Domains on your Noxc account">Noxc 账号名下的域名</h2><span class="badge noxc">noxc → Netloc</span></div>
+    <p class="hint" data-en="Signing in with your Noxc account is enough: the list below is loaded automatically, with no domain to type. Select the names you want and transfer them in one click. Ownership is re-checked on the Noxc side at execution. Data stays in Noxc's D1 / Supabase, so nothing is moved and you do not need to release the original domain.">用 Noxc 账号登录就够了：下面会自动列出你名下的域名，不用手填。勾选后一键转移，执行时由 Noxc 重新核验归属。数据仍存在 Noxc 的 D1 / Supabase，不搬库，也不需要回 Noxc 释放原域名。</p>
+    <div class="row" style="margin-top:16px"><button class="btn pri" id="btnTransferAll" data-en="Transfer selected">转移勾选的域名</button><button class="btn" id="btnReloadTr" data-en="Refresh list">刷新列表</button></div>
+    <table class="tbl" style="margin-top:16px"><thead><tr><th style="width:44px"></th><th data-en="Domain">域名</th><th data-en="Status">状态</th><th data-en="Transfer">转移</th></tr></thead><tbody id="trRows"></tbody></table>
+    <div class="empty" id="trEmpty" data-en="No .nloc.im domains on this Noxc account">该 Noxc 账号名下没有 .nloc.im 域名</div>
     <div class="msg" id="trMsg"></div></div>
   <div class="card"><h2 data-en="How it works">转移规则</h2>
     <div class="kv"><span data-en="Eligible suffix">可转移后缀</span><b>.nloc.im</b></div>
-    <div class="kv"><span data-en="Account">账号要求</span><b data-en="Signed in Netloc account">已登录 Netloc 账号</b></div>
-    <div class="kv"><span data-en="Verification">归属核验</span><b>Noxc /oauth/userinfo</b></div>
+    <div class="kv"><span data-en="Account">账号要求</span><b data-en="Signed in with Noxc account">已用 Noxc 账号登录</b></div>
+    <div class="kv"><span data-en="Verification">归属核验</span><b data-en="Re-checked on Noxc at execution">执行时由 Noxc 重新核验</b></div>
     <div class="kv"><span data-en="OAuth scopes">OAuth 范围</span><b>user:read domains:read</b></div>
-    <div class="kv"><span data-en="Duplicate handling">重复处理</span><b data-en="Rejected">同名已存在则拒绝</b></div></div>
+    <div class="kv"><span data-en="Storage">数据存储</span><b data-en="Noxc D1 / Supabase, no migration needed">Noxc D1 / Supabase，不搬库</b></div></div>
 </div>
 <div id="vWhois" class="hide">
   <h1 class="h1" data-en="WHOIS lookup">WHOIS 查询</h1><p class="sub" data-en="Public read-only lookup for .nloc.im domains">公开只读查询 .nloc.im 域名状态</p>
