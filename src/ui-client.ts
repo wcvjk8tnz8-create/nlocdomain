@@ -155,9 +155,12 @@ export const JS = String.raw`
   $('#setStatus').textContent=ready?(en()?'Ready':'已就绪'):(en()?'Setup needed':'待配置');
   $('#setStatus').className='badge '+(ready?'ok':'warn');
   return api('/api/config').then(function(g){
+   var appReady=!!(g&&g.oauthAppRegistered);
+   $('#setStatus').textContent=appReady?(en()?'Ready':'已就绪'):(en()?'Setup needed':'待配置');
+   $('#setStatus').className='badge '+(appReady?'ok':'warn');
    var st=g&&g.storage||{};
    var kv=[[en()?'Brand':'品牌',g&&g.brand],[en()?'Suffix':'后缀','.'+(g&&g.suffix)],['Noxc',g&&g.noxcOrigin],
-    ['client_id',g&&g.clientId],['client_secret',ready?'已配置':'待填写'],['Docs',g&&g.docs],
+    ['client_id',g&&g.clientId],['client_secret',ready?'已配置':'待填写'],[en()?'OAuth app':'OAuth 应用',appReady?(en()?'Registered':'已登记'):(en()?'Not registered':'未登记')],['Docs',g&&g.docs],
     ['D1',st.d1?'✓':'—'],['Supabase',st.supabase?'✓':'—'],
     ['Migrated tables',(st.migratedTables||[]).join(', ')||'—'],['Mirror writes',st.mirrorWrites?'on':'off']];
    $('#setBox').innerHTML=kv.map(function(x){return '<div class="kv"><span>'+E(x[0])+'</span><b>'+E(x[1]||'—')+'</b></div>'}).join('')+

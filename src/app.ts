@@ -107,16 +107,20 @@ app.get('/auth/noxc', async (c) => {
   const challenge = await sha256B64(verifier);
   const next = String(c.req.query('next') || '/console');
   const safe = next.startsWith('/') && !next.startsWith('//') ? next : '/console';
+  /* 回调地址以 Noxc /config 下发的后台配置为准，不再自己拼 host：
+     站长在后台改站点或回调后，这里立刻跟着变，不会与登记值打架。 */
+  const redirectUri = Array.isArray(cfg.redirectUris) && cfg.redirectUris.length
+    ? String(cfg.redirectUris[0]) : siteOrigin(c) + '/auth/noxc/callback';
   const u = new URL(cfg.noxcOrigin + '/oauth/authorize');
   u.searchParams.set('response_type', 'code');
   u.searchParams.set('client_id', cfg.clientId);
-  u.searchParams.set('redirect_uri', siteOrigin(c) + '/auth/noxc/callback');
+  u.searchParams.set('redirect_uri', redirectUri);
   u.searchParams.set('scope', 'user:read domains:read');
   u.searchParams.set('state', state);
   u.searchParams.set('code_challenge', challenge);
   u.searchParams.set('code_challenge_method', 'S256');
   const res = c.redirect(u.toString(), 302);
-  res.headers.append('Set-Cookie', setCookie(COOKIE_FLOW, JSON.stringify({ state, verifier, next: safe }), 600));
+  res.headers.append('Set-Cookie', setCookie(COOKIE_FLOW, JSON.stringify({ state, verifier, next: safe, redirectUri }), 600));
   res.headers.set('Cache-Control', 'no-store');
   return res;
 });
@@ -129,7 +133,7 @@ app.get('/auth/noxc/callback', async (c) => {
   const r = await fetch(noxcOrigin(c) + '/api/netloc/token', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code: String(q.code), code_verifier: flow.verifier,
-      redirect_uri: siteOrigin(c) + '/auth/noxc/callback' }),
+      redirect_uri: flow.redirectUri || siteOrigin(c) + '/auth/noxc/callback' }),
   });
   const j: any = await r.json().catch(() => null);
   if (!r.ok || !j?.access_token) return fail(c, String(j?.error || '换取 Noxc 令牌失败'), 502);

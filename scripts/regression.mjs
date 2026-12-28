@@ -50,6 +50,8 @@ check(app.includes("'user:read domains:read'"), 'B7 只读 scope');
 check(app.includes('sha256B64(verifier)') && app.includes("code_challenge_method', 'S256'"), 'B8 PKCE S256');
 check(app.includes('/api/netloc/token') && !code.includes('client_secret'), 'B9 client_secret 不经 Netloc');
 check(app.includes('netlocConfig(c)'), 'B10 品牌/后缀/双源状态从 Noxc /config 读');
+check(app.includes('cfg.redirectUris') && app.includes('flow.redirectUri'), 'B14 登录回调以后台配置为唯一真源');
+check(ui.includes('oauthAppRegistered'), 'B15 后台连接状态显示 OAuth 应用登记情况');
 check(app.includes("return 'https://nic.nloc.im'"), 'B11 Netloc 站点兜底地址 nic.nloc.im');
 check(ui.includes('https://nic.299282.xyz') && ui.includes('https://nic.nloc.im/auth/noxc/callback'), 'B12 页面链接与回调指向真实域名');
 check(readme.includes('nic.299282.xyz') && readme.includes('nic.nloc.im'), 'B13 README 标注官网与 Netloc 站点');
@@ -89,6 +91,8 @@ const b2 = app.replace("const DEFAULT_ORIGIN = 'https://nic.299282.xyz'", '');
 check(b2 !== app, 'F2 撤掉默认地址会被 B1 抓到');
 const b3 = app.replace("brand: cfg?.brand || 'Netloc'", '');
 check(b3 !== app, 'F3 撤掉品牌会被 C1 抓到');
+const b5 = app.replace('cfg.redirectUris', 'null');
+check(b5 !== app, 'F5 撤掉后台回调配置会被 B14 抓到');
 const b4 = ui.replace('Netloc', 'X', 1);
 check(b4 !== ui, 'F4 改品牌文案会被 C2 抓到');
 
