@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "nloc.im — 子域名分发平台（与 Noxc 互联）",
+  "description": "nloc.im — 子域名分发平台（Vercel / Netlify + Supabase，与 Noxc 互联）",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "test": "node scripts/regression.mjs"
+    "build": "node scripts/regression.mjs",
+    "test": "node scripts/regression.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": { "hono": "^4.6.0" },
-  "devDependencies": { "wrangler": "^3.90.0", "typescript": "^5.7.0" }
+  "devDependencies": { "typescript": "^5.7.0", "@types/node": "^22.0.0" }
 }

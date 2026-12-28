@@ -142,11 +142,11 @@ function loginBody(opts: any) {
 </div></section>`;
 }
 
-function setupBody() {
+function setupBody(reason: string) {
   return `<section class="center"><div class="panel">
   <div class="kicker">SETUP REQUIRED</div>
-  <div class="big" style="font-size:30px">尚未配置 OAuth</div>
-  <p class="lede">请在 wrangler.toml 的 vars 或部署密钥里填 NOXC_CLIENT_ID / NOXC_CLIENT_SECRET（在 Noxc 的 API 控制台申请接入后获得），再重新部署。</p>
+  <div class="big" style="font-size:30px">${ESC(reason)}</div>
+  <p class="lede">在部署平台的环境变量里填 SUPABASE_URL 与 SUPABASE_SERVICE_ROLE_KEY，然后到「站点设置」填 NOXC_CLIENT_ID / NOXC_CLIENT_SECRET（在 Noxc 的 API 控制台申请接入后获得）。</p>
   <div class="notice">回调地址固定为 SITE_ORIGIN + /auth/noxc/callback，登记应用时须与之一致。</div>
 </div></section>`;
 }
@@ -319,7 +319,7 @@ const JS = String.raw`
 })();
 `;
 
-export function pageHtml(c: any, opts: any): string {
+export function pageHtml(opts: any): string {
   const view = opts.view || 'home';
   let body: string;
   let boot = '';
@@ -329,7 +329,7 @@ export function pageHtml(c: any, opts: any): string {
     boot = `<script>window.__view='transfer';window.__trFqdn=${JSON.stringify(String(opts.fqdn || ''))};</script>` + '<' + 'script>' + JS + '</' + 'script>';
   }
   else if (view === 'login') body = loginBody(opts);
-  else if (view === 'setup') body = setupBody();
+  else if (view === 'setup') body = setupBody(String(opts.setupReason || '尚未配置'));
   else body = homeBody(opts);
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
