@@ -12,7 +12,6 @@ const appRaw = read('src/app.ts');
 const app = appRaw;
 const code = appRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const ui = ['src/ui.ts','src/ui.css.ts','src/ui.templates.ts','src/ui.js.ts'].map(read).join('\n');
-const oauth = read('src/lib/oauth.ts');
 const auth = read('src/lib/auth.ts');
 const envL = read('src/lib/env.ts');
 const rec = read('src/lib/records.ts');
@@ -33,7 +32,7 @@ check(netlify.includes('/.netlify/functions/app') && netlify.includes('force = t
 check(nentry.includes('toRequest') && nentry.includes('app.fetch'), 'A6 Netlify event→Web Request 适配');
 check(nentry.includes('Set-Cookie'), 'A7 Netlify 回写会话 cookie');
 check(envL.includes('Deno') && envL.includes('process'), 'A8 环境变量兼容两平台');
-check(!has('wrangler.toml') && !has('supabase-schema.sql') && !has('src/lib/store.ts') && !has('src/lib/config.ts'), 'A9 无 Workers / Supabase 残留');
+check(!has('wrangler.toml') && !has('supabase-schema.sql') && !has('src/lib/store.ts') && !has('src/lib/config.ts') && !has('src/lib/oauth.ts'), 'A9 无 Workers / Supabase / 旧 OAuth 残留');
 check(!/SUPABASE_(URL|SERVICE_ROLE_KEY|ANON_KEY)|wrangler|dbForTable|D1Database/i.test(code), 'A10 核心不碰 Supabase / D1');
 check(!/SUPABASE_(URL|SERVICE_ROLE_KEY|ANON_KEY)/.test(readme.split('可选：')[0]), 'A11 README 主体不要求 Supabase 环境变量');
 check(readme.includes('不需要环境变量') && readme.includes('站点设置 → Netloc 互联'), 'A12 明确零环境变量、后台填配置');
@@ -46,7 +45,7 @@ for (const p of ['/me','/domains','/check','/whois','/transfer/preview','/transf
   check(app.includes("'" + p + "'") , 'B4 代理端点 '+p);
 check(!/fetch\(['"]https?:\/\/(?!.*noxc)/.test(app), 'B5 不直连第三方服务');
 check(app.includes("authorization', 'Bearer ' + t") && app.includes('COOKIE_TOKEN'), 'B6 会话 token 转发给 Noxc');
-check(oauth.includes("'user:read domains:read'") === false || app.includes("'user:read domains:read'"), 'B7 只读 scope');
+check(app.includes("'user:read domains:read'"), 'B7 只读 scope');
 check(app.includes('sha256B64(verifier)') && app.includes("code_challenge_method', 'S256'"), 'B8 PKCE S256');
 check(app.includes('/api/netloc/token') && !code.includes('client_secret'), 'B9 client_secret 不经 Netloc');
 check(app.includes('netlocConfig(c)'), 'B10 品牌/后缀/双源状态从 Noxc /config 读');
