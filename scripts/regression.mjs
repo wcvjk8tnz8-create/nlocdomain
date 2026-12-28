@@ -27,8 +27,11 @@ const deploy = read('.github/workflows/deploy.yml');
 /* A · 部署目标：Vercel / Netlify，零 Workers / D1 / Supabase */
 check(has('vercel.json') && has('api/index.ts'), 'A1 Vercel 配置与 Edge 入口');
 check(has('netlify.toml') && has('netlify/functions/app.mts'), 'A2 Netlify 配置与 Functions 入口');
-check(ventry.includes("runtime = 'edge'") && ventry.includes('app.fetch'), 'A3 Vercel Edge 入口');
-check(vercel.includes('"use": "@vercel/edge"') && vercel.includes('"/api/index"'), 'A4 Vercel 明确用 Edge builder 构建入口并全站路由');
+check(ventry.includes("config = { runtime: 'edge' }") && ventry.includes('app.fetch'), 'A3 Vercel Edge 入口用官方 config 声明');
+check(pkg.type === 'module', 'A3a 无框架 Edge 函数要求 package.json type=module');
+check(vercel.includes('"rewrites"') && vercel.includes('"/api/index"'), 'A4 Vercel 用 rewrites 全站路由到 api/index');
+check(!vercel.includes('"builds"') && !vercel.includes('@vercel/edge'),
+  'A4a 不使用 builds/@vercel/edge（npm 工具包不是 builder，会导致 this.builder.build is not a function）');
 check(netlify.includes('/.netlify/functions/app') && netlify.includes('force = true'), 'A5 Netlify 全站交函数');
 check(nentry.includes('toRequest') && nentry.includes('app.fetch'), 'A6 Netlify event→Web Request 适配');
 check(nentry.includes('Set-Cookie'), 'A7 Netlify 回写会话 cookie');
@@ -63,8 +66,10 @@ check(ui.includes('https://nic.299282.xyz') && ui.includes('https://nic.nloc.im/
 check(readme.includes('nic.299282.xyz') && readme.includes('nic.nloc.im'), 'B13 README 标注官网与 Netloc 站点');
 check(app.includes("app.get('/whois'") && ui.includes('function whoisHtml('), 'B16 导航指向的 /whois 是真页面，不是 404');
 check(ui.includes('PUBLIC_JS') && ui.includes('btnWhois'), 'B17 公开页自带查询脚本（首页查名与 WHOIS 都能真用）');
-check(vercel.includes('@vercel/edge') && vercel.includes('"routes"'), 'B18 Vercel 构建产出真 Edge 函数');
+check(vercel.includes('"rewrites"') && !vercel.includes('"builds"'), 'B20 Vercel 只靠 api 目录自动识别函数 + rewrites');
 check(pkg.scripts['build'].includes('bundle:check'), 'B19 构建命令真打包');
+const badV = vercel.replace('"rewrites"', '"builds"');
+check(badV !== vercel, 'B21 反向对照：把 rewrites 换回 builds 会被 A4/A4a 抓到');
 
 /* C · 品牌 Netloc、后缀铁律 */
 check(/brand: cfg\?\.brand \|\| 'Netloc'/.test(app), 'C1 health 品牌 Netloc');
