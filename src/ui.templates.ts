@@ -219,13 +219,15 @@ export function consoleHtml(u: any): string {
 <div id="vSettings" class="hide">
   <h1 class="h1" data-en="Site settings">站点设置</h1><p class="sub" data-en="Federation and connection configuration (admin only)">互联与连接配置（仅管理员可见）</p>
   <div class="card"><div class="cardhead"><h2 data-en="Connection status">连接状态</h2><span class="badge ok" id="setStatus">—</span></div><div id="setBox"></div></div>
-  <div class="card"><h2 data-en="Noxc OAuth & origins">Noxc OAuth 与站点地址</h2><div class="grid2c" style="gap:12px">
-    <label class="f"><span>Noxc origin</span><input class="f" id="setNoxcOrigin" placeholder="https://noxc.uk"></label>
-    <label class="f"><span>Site origin</span><input class="f" id="setSiteOrigin" placeholder="https://nloc.im"></label>
-    <label class="f"><span>client_id</span><input class="f" id="setClientId" placeholder="在 Noxc API 控制台申请"></label>
-    <label class="f"><span>client_secret</span><input class="f" id="setClientSecret" type="password" placeholder="留空保持原值，填 clear 清空"></label></div>
-    <div class="row" style="margin-top:14px"><button class="btn pri" id="btnSaveSet" data-en="Save settings">保存配置</button><a class="btn" href="/setup" data-en="Connection wizard">连接向导</a></div><div class="msg" id="setMsg"></div>
-    <div class="hint" style="margin-top:12px" data-en="Supabase connection parameters come from the platform integration and are never editable here. The service_role key and OAuth secret are stored in the settings table, never sent back to the browser.">Supabase 连接参数由平台集成注入，不能在后台改写；service_role key 与 OAuth 密钥存 settings 表，不回显到浏览器。</div></div>
+  <div class="card"><h2 data-en="Netloc federation">Netloc 互联配置</h2><div class="grid2c" style="gap:12px">
+    <label class="f"><span data-en="Brand">品牌名</span><input class="f" id="setBrand" placeholder="Netloc"></label>
+    <label class="f"><span data-en="Enabled">启用互联</span><select class="f" id="setEnabled"><option value="1">启用</option><option value="0">停用</option></select></label>
+    <label class="f"><span data-en="Site origin">Netloc 站点地址</span><input class="f" id="setSite" placeholder="https://nloc.im"></label>
+    <label class="f"><span>client_id</span><input class="f" id="setClientId" placeholder="netloc"></label>
+    <label class="f" style="grid-column:1/-1"><span>client_secret</span><input class="f" id="setClientSecret" type="password" placeholder="留空保持原值，填 clear 清空" autocomplete="off"></label>
+    <label class="f" style="grid-column:1/-1"><span data-en="Redirect URIs">回调地址（逗号或换行分隔）</span><textarea class="f" id="setRedirects" rows="2" style="width:100%;resize:vertical" placeholder="https://nloc.im/auth/noxc/callback"></textarea></label></div>
+    <div class="row" style="margin-top:14px"><button class="btn pri" id="btnSaveSet" data-en="Save settings">保存配置</button><a class="btn" id="btnReloadSet" href="javascript:void(0)" data-en="Reload">重新读取</a><a class="btn" href="https://noxc.uk/admin" target="_blank" rel="noopener" data-en="Noxc Site settings ↗">Noxc 站点设置 ↗</a></div><div class="msg" id="setMsg"></div>
+    <div class="hint" style="margin-top:12px" data-en="These values are stored in Noxc settings, not in platform environment variables. Netloc has no database; all data goes through the Noxc API into D1 / Supabase. The client_secret is never sent back to the browser.">这些值存在 Noxc 的 settings 表，不写进平台环境变量。Netloc 没有自己的数据库，全部数据经 Noxc API 落在 D1 / Supabase 双源；client_secret 不回显到浏览器。</div></div>
 </div>
 </main></div></div>
 <div class="mask" id="mask"></div>

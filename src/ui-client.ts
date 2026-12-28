@@ -147,19 +147,29 @@ export const JS = String.raw`
  if($('#wDomain'))$('#wDomain').addEventListener('keydown',function(e){if(e.key==='Enter')$('#btnWhois').click()});
  function loadSettings(){return api('/api/admin/settings').then(function(r){
   if(!r.success){msg('#setMsg',r.error,true);return}
-  var s=r.settings;
-  $('#setNoxcOrigin').value=s.noxc_origin||'';$('#setSiteOrigin').value=s.site_origin||'';$('#setClientId').value=s.noxc_client_id||'';$('#setClientSecret').value='';
-  $('#setStatus').textContent=s.setup_ready?(en()?'Ready':'已就绪'):(en()?'Setup needed':'待配置');
-  $('#setStatus').className='badge '+(s.setup_ready?'ok':'warn');
-  var kv=[['Supabase URL',s.supabase_url],['Schema',s.supabase_schema],['Table prefix',s.table_prefix],
-   ['service_role key',s.supabase_service_role_key],['Public key (platform)',s.supabase_anon_key],
-   ['client_secret',s.noxc_client_secret],['OAuth scopes','user:read domains:read']];
-  $('#setBox').innerHTML=kv.map(function(x){return '<div class="kv"><span>'+E(x[0])+'</span><b>'+E(x[1]||'—')+'</b></div>'}).join('')+
-   '<div class="alert" style="margin-top:14px">'+(en()?'Supabase connection values come from the platform integration; secrets are stored in the settings table and never echoed.':'Supabase 连接参数由平台集成注入；密钥存 settings 表，不会回显。')+'</div>'})}
+  var s=r.settings||{};
+  var set=function(id,v){if($(id))$(id).value=v==null?'':String(v)};
+  set('#setBrand',s.netloc_brand);set('#setEnabled',s.netloc_enabled);set('#setSite',s.netloc_site);
+  set('#setClientId',s.netloc_client_id);set('#setClientSecret','');set('#setRedirects',s.netloc_redirect_uris);
+  var ready=!!s.netloc_client_secret;
+  $('#setStatus').textContent=ready?(en()?'Ready':'已就绪'):(en()?'Setup needed':'待配置');
+  $('#setStatus').className='badge '+(ready?'ok':'warn');
+  return api('/api/config').then(function(g){
+   var st=g&&g.storage||{};
+   var kv=[[en()?'Brand':'品牌',g&&g.brand],[en()?'Suffix':'后缀','.'+(g&&g.suffix)],['Noxc',g&&g.noxcOrigin],
+    ['client_id',g&&g.clientId],['client_secret',ready?'已配置':'待填写'],['Docs',g&&g.docs],
+    ['D1',st.d1?'✓':'—'],['Supabase',st.supabase?'✓':'—'],
+    ['Migrated tables',(st.migratedTables||[]).join(', ')||'—'],['Mirror writes',st.mirrorWrites?'on':'off']];
+   $('#setBox').innerHTML=kv.map(function(x){return '<div class="kv"><span>'+E(x[0])+'</span><b>'+E(x[1]||'—')+'</b></div>'}).join('')+
+    '<div class="alert ok" style="margin-top:14px">'+(en()?'All data travels through the Noxc API into D1 / Supabase. No platform environment variables.':'全部数据经 Noxc API 落在 D1 / Supabase 双源，无需平台环境变量。')+'</div>';
+  }).catch(function(){})});}
  if($('#btnSaveSet'))$('#btnSaveSet').addEventListener('click',function(){
-  var b={noxc_origin:$('#setNoxcOrigin').value.trim(),site_origin:$('#setSiteOrigin').value.trim(),noxc_client_id:$('#setClientId').value.trim()};
-  if($('#setClientSecret').value.trim())b.noxc_client_secret=$('#setClientSecret').value.trim();
-  post('/api/admin/settings',b).then(function(r){msg('#setMsg',r.success?(en()?'Saved':'已保存'):r.error,!r.success);if(r.success)loadSettings()})});
+  var b={netloc_brand:$('#setBrand').value.trim(),netloc_enabled:$('#setEnabled').value,
+    netloc_site:$('#setSite').value.trim(),netloc_client_id:$('#setClientId').value.trim(),
+    netloc_redirect_uris:$('#setRedirects').value.trim()};
+  var k=$('#setClientSecret').value.trim(); if(k)b.netloc_client_secret=k;
+  post('/api/admin/settings',b).then(function(r){msg('#setMsg',r.success?(en()?'Saved':'已保存'):r.error,!r.success);if(r.success){$('#setClientSecret').value='';loadSettings()}})});
+ if($('#btnReloadSet'))$('#btnReloadSet').addEventListener('click',function(){loadSettings()});
  /* ── 域名详情抽屉 ── */
  function openDrawer(fq){
   curDrawer=fq;$('#dTitle').textContent=fq;$('#mask').classList.add('on');$('#drawer').classList.add('on');drawerTab('overview')}
