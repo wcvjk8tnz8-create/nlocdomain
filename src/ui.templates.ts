@@ -72,14 +72,14 @@ export function homeHtml(u: any): string {
   </div>
   <div class="card" style="margin-top:18px"><div class="cardhead"><h2 data-en="Migration notice">迁移公告</h2><span class="badge noxc">noxc → Netloc</span></div>
     <p class="hint" data-en="nloc.im has moved to Netloc. If you hold a .nloc.im domain on Noxc, sign in with your Netloc account (your Noxc account) first, then complete the transfer in the console. After that, release the original domain on Noxc to avoid duplicates.">nloc.im 已转移至 Netloc。若你在 Noxc 持有 .nloc.im 域名，需先登录 Netloc 账号（使用 Noxc 账号登录），再在控制台「域名转移」中完成转移。完成后请回 Noxc 控制台释放原域名，避免两边同时占用。</p>
-    <div class="row" style="margin-top:14px"><a class="btn pri" href="/transfer" data-en="Start transfer →">前往域名转移 →</a><a class="btn" href="https://noxc.uk/" target="_blank" rel="noopener" data-en="Noxc main site ↗">Noxc 主站 ↗</a></div>
+    <div class="row" style="margin-top:14px"><a class="btn pri" href="/transfer" data-en="Start transfer →">前往域名转移 →</a><a class="btn" href="https://nic.299282.xyz/" target="_blank" rel="noopener" data-en="Noxc main site ↗">Noxc 主站 ↗</a></div>
   </div>
 </div></section>
 </main>
 <footer class="lp-foot"><div class="wrap">
   <div class="row"><a href="/login" data-en="Register / sign in">注册 / 登录</a><a href="/whois" data-en="WHOIS">WHOIS 查询</a>
-   <a href="https://docs.noxc.uk" data-en="Service docs">服务文档</a><a href="https://noxc.uk/terms" data-en="Terms of Service">服务条款</a>
-   <a href="https://noxc.uk/report" data-en="Report abuse">举报滥用</a></div>
+   <a href="https://docs.noxc.uk" data-en="Service docs">服务文档</a><a href="https://nic.299282.xyz/terms" data-en="Terms of Service">服务条款</a>
+   <a href="https://nic.299282.xyz/report" data-en="Report abuse">举报滥用</a></div>
   <div class="roots"><span>meoy.top</span><span>v-1.top</span><span>noxc.uk</span><span>noxc.cc</span><span class="cur">nloc.im</span></div>
   <div class="copyright">© 2026 Netloc · <span data-en="Hosted with Noxc federation">与 Noxc 互联</span></div>
 </div></footer>`;
@@ -100,7 +100,7 @@ export function loginHtml(err = ''): string {
 }
 export function setupHtml(o: any): string {
   const cfg = o.cfg || {};
-  const ready = !!cfg.ready, origin = String(cfg.noxcOrigin || 'https://noxc.uk');
+  const ready = !!cfg.ready, origin = String(cfg.noxcOrigin || 'https://nic.299282.xyz');
   return `<section class="center"><div class="panel" style="width:min(100%,560px)">
   <p class="kicker" data-en="CONNECTION SETUP">连接设置</p>
   <div class="big" style="font-size:30px" data-en="Fill in the console, not the dashboard">在后台填，不用改环境变量</div>
@@ -145,7 +145,7 @@ export function consoleHtml(u: any): string {
   <div class="brand"><i>N</i><span>Netloc<small>FREE SUBDOMAIN SERVICE</small></span></div>
   ${groups}
   <div class="gtitle" data-en="LINKS">链接</div>
-  <a class="navitem" href="https://noxc.uk/" target="_blank" rel="noopener">${svg('domain')}<span data-en="Noxc main site ↗">Noxc 主站 ↗</span></a>
+  <a class="navitem" href="https://nic.299282.xyz/" target="_blank" rel="noopener">${svg('domain')}<span data-en="Noxc main site ↗">Noxc 主站 ↗</span></a>
   <a class="navitem" href="https://docs.noxc.uk" target="_blank" rel="noopener">${svg('record')}<span data-en="Service docs ↗">服务文档 ↗</span></a>
   <div class="side-foot"><b data-en="Signed in via Noxc">已通过 Noxc 登录</b><br>${ESC(u?.email||u?.name||'')}<br>
     <span data-en="nloc.im · Spaceship DNS">nloc.im · Spaceship DNS</span><br><a href="/logout" style="color:var(--blue)" data-en="Sign out →">退出登录 →</a></div>
@@ -222,11 +222,11 @@ export function consoleHtml(u: any): string {
   <div class="card"><h2 data-en="Netloc federation">Netloc 互联配置</h2><div class="grid2c" style="gap:12px">
     <label class="f"><span data-en="Brand">品牌名</span><input class="f" id="setBrand" placeholder="Netloc"></label>
     <label class="f"><span data-en="Enabled">启用互联</span><select class="f" id="setEnabled"><option value="1">启用</option><option value="0">停用</option></select></label>
-    <label class="f"><span data-en="Site origin">Netloc 站点地址</span><input class="f" id="setSite" placeholder="https://nloc.im"></label>
+    <label class="f"><span data-en="Site origin">Netloc 站点地址</span><input class="f" id="setSite" placeholder="https://nic.nloc.im"></label>
     <label class="f"><span>client_id</span><input class="f" id="setClientId" placeholder="netloc"></label>
     <label class="f" style="grid-column:1/-1"><span>client_secret</span><input class="f" id="setClientSecret" type="password" placeholder="留空保持原值，填 clear 清空" autocomplete="off"></label>
-    <label class="f" style="grid-column:1/-1"><span data-en="Redirect URIs">回调地址（逗号或换行分隔）</span><textarea class="f" id="setRedirects" rows="2" style="width:100%;resize:vertical" placeholder="https://nloc.im/auth/noxc/callback"></textarea></label></div>
-    <div class="row" style="margin-top:14px"><button class="btn pri" id="btnSaveSet" data-en="Save settings">保存配置</button><a class="btn" id="btnReloadSet" href="javascript:void(0)" data-en="Reload">重新读取</a><a class="btn" href="https://noxc.uk/admin" target="_blank" rel="noopener" data-en="Noxc Site settings ↗">Noxc 站点设置 ↗</a></div><div class="msg" id="setMsg"></div>
+    <label class="f" style="grid-column:1/-1"><span data-en="Redirect URIs">回调地址（逗号或换行分隔）</span><textarea class="f" id="setRedirects" rows="2" style="width:100%;resize:vertical" placeholder="https://nic.nloc.im/auth/noxc/callback"></textarea></label></div>
+    <div class="row" style="margin-top:14px"><button class="btn pri" id="btnSaveSet" data-en="Save settings">保存配置</button><a class="btn" id="btnReloadSet" href="javascript:void(0)" data-en="Reload">重新读取</a><a class="btn" href="https://nic.299282.xyz/admin" target="_blank" rel="noopener" data-en="Noxc Site settings ↗">Noxc 站点设置 ↗</a></div><div class="msg" id="setMsg"></div>
     <div class="hint" style="margin-top:12px" data-en="These values are stored in Noxc settings, not in platform environment variables. Netloc has no database; all data goes through the Noxc API into D1 / Supabase. The client_secret is never sent back to the browser.">这些值存在 Noxc 的 settings 表，不写进平台环境变量。Netloc 没有自己的数据库，全部数据经 Noxc API 落在 D1 / Supabase 双源；client_secret 不回显到浏览器。</div></div>
 </div>
 </main></div></div>

@@ -25,6 +25,6 @@ export function pageHtml(opts: any): string {
 <meta name="theme-color" content="#0b0d10">
 <meta name="description" content="nloc.im — 免费子域名分发服务，与 Noxc 互联">
 <title>${title}</title>
-<link rel="icon" href="https://noxc.uk/favicon.ico">
+<link rel="icon" href="https://nic.299282.xyz/favicon.ico">
 <style>${CSS}</style></head><body>${body}${boot}</body></html>`;
 }

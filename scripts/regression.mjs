@@ -39,7 +39,7 @@ check(!/SUPABASE_(URL|SERVICE_ROLE_KEY|ANON_KEY)/.test(readme.split('可选：')
 check(readme.includes('不需要环境变量') && readme.includes('站点设置 → Netloc 互联'), 'A12 明确零环境变量、后台填配置');
 
 /* B · 一切透过 noxc API */
-check(app.includes("const DEFAULT_ORIGIN = 'https://noxc.uk'"), 'B1 Noxc 地址有默认值，可不填');
+check(app.includes("const DEFAULT_ORIGIN = 'https://nic.299282.xyz'"), 'B1 Noxc 官网地址有默认值，可不填');
 check(app.includes("'/api/netloc' + path") && app.includes('async function proxy('), 'B2 统一代理只打 /api/netloc/*');
 check(app.includes('/api/netloc/config') && app.includes('/api/netloc/token'), 'B3 配置与换 token 都经 Noxc');
 for (const p of ['/me','/domains','/check','/whois','/transfer/preview','/transfer','/admin/settings'])
@@ -50,6 +50,9 @@ check(app.includes("'user:read domains:read'"), 'B7 只读 scope');
 check(app.includes('sha256B64(verifier)') && app.includes("code_challenge_method', 'S256'"), 'B8 PKCE S256');
 check(app.includes('/api/netloc/token') && !code.includes('client_secret'), 'B9 client_secret 不经 Netloc');
 check(app.includes('netlocConfig(c)'), 'B10 品牌/后缀/双源状态从 Noxc /config 读');
+check(app.includes("return 'https://nic.nloc.im'"), 'B11 Netloc 站点兜底地址 nic.nloc.im');
+check(ui.includes('https://nic.299282.xyz') && ui.includes('https://nic.nloc.im/auth/noxc/callback'), 'B12 页面链接与回调指向真实域名');
+check(readme.includes('nic.299282.xyz') && readme.includes('nic.nloc.im'), 'B13 README 标注官网与 Netloc 站点');
 
 /* C · 品牌 Netloc、后缀铁律 */
 check(/brand: cfg\?\.brand \|\| 'Netloc'/.test(app), 'C1 health 品牌 Netloc');
@@ -82,7 +85,7 @@ check(app.includes('no-store') && app.includes('redirect: \'manual\''), 'E4 代�
 /* F · 反向对照 */
 const b1 = app.replace("'/api/netloc' + path", "'/api/other' + path");
 check(b1 !== app, 'F1 改掉代理前缀会被 B2 抓到');
-const b2 = app.replace("const DEFAULT_ORIGIN = 'https://noxc.uk'", '');
+const b2 = app.replace("const DEFAULT_ORIGIN = 'https://nic.299282.xyz'", '');
 check(b2 !== app, 'F2 撤掉默认地址会被 B1 抓到');
 const b3 = app.replace("brand: cfg?.brand || 'Netloc'", '');
 check(b3 !== app, 'F3 撤掉品牌会被 C1 抓到');

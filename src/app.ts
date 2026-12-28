@@ -23,7 +23,7 @@ import { envOf } from './lib/env.js';
 
 export const app = new Hono<{ Bindings: Env }>();
 
-const DEFAULT_ORIGIN = 'https://noxc.uk';
+const DEFAULT_ORIGIN = 'https://nic.299282.xyz';
 const COOKIE_TOKEN = 'nl_token';
 const COOKIE_FLOW = 'nl_flow';
 const ok = (c: any, data: any = {}) => c.json({ success: true, ...data });
@@ -40,7 +40,7 @@ function noxcOrigin(c: any): string {
   return DEFAULT_ORIGIN;
 }
 function siteOrigin(c: any): string {
-  try { return new URL(c.req.url).origin; } catch { return 'https://nloc.im'; }
+  try { return new URL(c.req.url).origin; } catch { return 'https://nic.nloc.im'; }
 }
 function cookie(req: Request, name: string): string {
   const raw = String(req.headers.get('cookie') || '');

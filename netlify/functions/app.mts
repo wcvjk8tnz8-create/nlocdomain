@@ -12,7 +12,7 @@ type Event = {
 };
 
 async function toRequest(event: Event): Promise<Request> {
-  const origin = (event.headers?.['x-forwarded-proto'] || 'https') + '://' + (event.headers?.host || 'nloc.im');
+  const origin = (event.headers?.['x-forwarded-proto'] || 'https') + '://' + (event.headers?.host || 'nic.nloc.im');
   let url = origin + (event.rawUrl || event.path);
   const q = event.queryStringParameters;
   if (q && Object.keys(q).length) url += (url.includes('?') ? '&' : '?') + new URLSearchParams(q).toString();
