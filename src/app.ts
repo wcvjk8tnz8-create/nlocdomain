@@ -1,312 +1,174 @@
 /**
- * nlocdomain · nloc.im 子域名分发平台（平台无关核心）
+ * Netloc（nlocdomain）· 纯代理核心
  *
- * 部署目标：Vercel / Netlify。数据层是 Supabase PostgREST，不用 Cloudflare D1。
- * 与 Noxc 互联：登录统一走 Noxc OAuth（PKCE S256，只读 scope），
- * 转移归属以 Noxc /oauth/userinfo 的 domains 数组为准。
+ * 站长口径：「全部用 noxc 的，不用去新增 supabase 的环境变量；透过 noxc api
+ * 新增域名，数据储存在 d1/supabase（透过 noxc api），一切透过 noxc 的 api，
+ * nloc.im 一定要在 nlocdomain 注册，品牌就叫 Netloc；环境变量可以不填，在后台填」。
+ *
+ * 于是本站：
+ *   · 没有数据库、没有 Supabase 客户端、没有任何必需环境变量；
+ *   · 所有数据读写代理到 `${NOXC_ORIGIN}/api/netloc/*`，落在 Noxc 的
+ *     D1 / Supabase 双源（由 noxc 按已迁移表选后端、注册后自动补另一边）；
+ *   · 登录走 Noxc OAuth（PKCE S256），授权码由 noxc 的 /api/netloc/token
+ *     代换 token —— client_secret 由 noxc 保管，本站不经手；
+ *   · 配置在后台「站点设置」填，写进 noxc 的 settings（不进环境变量）。
+ *
+ * Vercel Edge 与 Netlify Functions 共用这一份，只是入口适配不同。
  */
 import { Hono } from 'hono';
-import { Store, configOf, setSetting, sessionUser, userByNoxcSub, Tables } from './lib/store.js';
-import { envOf, type Env } from './lib/env.js';
-import { createSession, sessionCookie, clearCookie, cookieToken } from './lib/auth.js';
-import { authorizeUrl, consumeState, exchangeCode, noxcUserinfo, OAUTH_SCOPES } from './lib/oauth.js';
-import { RECORD_TYPES, TTL_CHOICES, validateRecord } from './lib/records.js';
-import { ROOT_SUFFIX, labelOk, fqdnOf, suffixOf } from './lib/domains.js';
 import { pageHtml } from './ui.js';
+import { randomToken, sha256B64 } from './lib/auth.js';
+import type { Env } from './lib/env.js';
+import { envOf } from './lib/env.js';
 
 export const app = new Hono<{ Bindings: Env }>();
-const DAY = 86400000;
-const now = () => Date.now();
 
+const DEFAULT_ORIGIN = 'https://noxc.uk';
+const COOKIE_TOKEN = 'nl_token';
+const COOKIE_FLOW = 'nl_flow';
 const ok = (c: any, data: any = {}) => c.json({ success: true, ...data });
 const fail = (c: any, msg: string, status = 400) => c.json({ success: false, error: msg }, status);
-const store = (c: any) => new Store(envOf(c));
-const env = (c: any) => envOf(c);
 
-function sameOrigin(c: any): boolean {
-  const o = String(c.req.header('origin') || '');
-  return !!o && o === new URL(c.req.url).origin;
+/** 后台可改 Noxc 地址：请求头优先，其次平台环境变量（都可不填），最后默认值。
+    仅本机联调允许 http + 端口；线上只接受 https 域名，避免被拿来指向任意内网地址。 */
+const ORIGIN_OK = /^(https:\/\/[a-z0-9.-]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)$/i;
+function noxcOrigin(c: any): string {
+  const h = String(c.req.header('x-netloc-origin') || '').trim().replace(/\/$/, '');
+  if (ORIGIN_OK.test(h)) return h;
+  const e = String(envOf(c).NOXC_ORIGIN || '').trim().replace(/\/$/, '');
+  if (ORIGIN_OK.test(e)) return e;
+  return DEFAULT_ORIGIN;
 }
-function guard(c: any) { return sameOrigin(c); }
-function esc(s: unknown): string {
-  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+function siteOrigin(c: any): string {
+  try { return new URL(c.req.url).origin; } catch { return 'https://nloc.im'; }
 }
-async function requireUser(c: any) {
-  const s = store(c);
-  if (!s.ready) return null;
-  return await sessionUser(s, cookieToken(c.req.raw));
+function cookie(req: Request, name: string): string {
+  const raw = String(req.headers.get('cookie') || '');
+  const m = raw.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function setCookie(name: string, value: string, maxAge = 7 * 86400): string {
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+function clearCookie(name: string): string { return setCookie(name, '', 0); }
+
+/** 统一代理：只打 noxc 的 /api/netloc/*，不碰别的前缀 */
+async function proxy(c: any, path: string, init: RequestInit = {}, withToken = true): Promise<Response> {
+  const base = noxcOrigin(c);
+  const headers = new Headers(init.headers || {});
+  if (withToken) {
+    const t = cookie(c.req.raw, COOKIE_TOKEN);
+    if (t) headers.set('authorization', 'Bearer ' + t);
+  }
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  const url = base + '/api/netloc' + path + (c.req.raw ? (new URL(c.req.url).search || '') : '');
+  const r = await fetch(url, { ...init, headers, redirect: 'manual' });
+  const body = await r.arrayBuffer();
+  const res = new Response(body, { status: r.status, headers: r.headers });
+  res.headers.delete('content-encoding');
+  res.headers.delete('content-length');
+  res.headers.set('Cache-Control', 'no-store');
+  return res;
+}
+/** 公开配置：Netloc 启动只读这一份（品牌、后缀、client_id、双源状态） */
+async function netlocConfig(c: any): Promise<any> {
+  try {
+    const r = await fetch(noxcOrigin(c) + '/api/netloc/config', { redirect: 'manual' });
+    const j: any = await r.json().catch(() => null);
+    return j && j.success !== false ? j : null;
+  } catch { return null; }
 }
 
 /* ── 页面 ─────────────────────────────────────────────────────── */
-app.get('/', async (c) => {
-  const s = store(c);
-  const cfg = await configOf(s, env(c)).catch(() => null);
-  const u = s.ready ? await sessionUser(s, cookieToken(c.req.raw)) : null;
-  return c.html(pageHtml({ view: 'home', user: u, cfg }));
-});
+app.get('/', async (c) => c.html(pageHtml({ view: 'home', cfg: await netlocConfig(c),
+  logged: !!cookie(c.req.raw, COOKIE_TOKEN) })));
 app.get('/login', async (c) => {
-  const s = store(c);
-  if (s.ready && await sessionUser(s, cookieToken(c.req.raw))) return c.redirect('/console', 302);
-  return c.html(pageHtml({ view: 'login', user: null, cfg: await configOf(s, env(c)).catch(() => null) }));
+  if (cookie(c.req.raw, COOKIE_TOKEN)) return c.redirect('/console', 302);
+  return c.html(pageHtml({ view: 'login', cfg: await netlocConfig(c) }));
 });
 app.get('/console', async (c) => {
-  const s = store(c);
-  const u = s.ready ? await sessionUser(s, cookieToken(c.req.raw)) : null;
-  if (!u) return c.redirect('/login', 302);
-  return c.html(pageHtml({ view: 'console', user: u, cfg: await configOf(s, env(c)) }));
+  if (!cookie(c.req.raw, COOKIE_TOKEN)) return c.redirect('/login', 302);
+  return c.html(pageHtml({ view: 'console', cfg: await netlocConfig(c) }));
 });
 app.get('/transfer', async (c) => {
-  const s = store(c);
   const fqdn = String(c.req.query('fqdn') || '').toLowerCase();
-  const u = s.ready ? await sessionUser(s, cookieToken(c.req.raw)) : null;
-  if (!u) return c.redirect('/auth/noxc?next=' + encodeURIComponent('/transfer?fqdn=' + encodeURIComponent(fqdn)), 302);
-  return c.html(pageHtml({ view: 'transfer', user: u, cfg: await configOf(s, env(c)), fqdn }));
+  if (!cookie(c.req.raw, COOKIE_TOKEN))
+    return c.redirect('/auth/noxc?next=' + encodeURIComponent('/transfer?fqdn=' + encodeURIComponent(fqdn)), 302);
+  return c.html(pageHtml({ view: 'transfer', cfg: await netlocConfig(c), fqdn }));
 });
 
-/* ── Noxc OAuth ───────────────────────────────────────────────── */
+/* ── Noxc OAuth：本站只管 PKCE，不碰 client_secret ─────────────── */
 app.get('/auth/noxc', async (c) => {
-  const s = store(c);
-  if (!s.ready) return c.html(pageHtml({ view: 'setup', user: null, cfg: null, setupReason: 'Supabase 未配置' }), 503);
-  const cfg = await configOf(s, env(c));
-  if (!cfg.clientId || !cfg.clientSecret) {
-    return c.html(pageHtml({ view: 'setup', user: null, cfg, setupReason: '尚未配置 Noxc OAuth 凭据' }), 503);
-  }
-  return c.redirect(await authorizeUrl(s, env(c), String(c.req.query('next') || '/console')), 302);
+  const cfg = await netlocConfig(c);
+  if (!cfg || !cfg.ready)
+    return c.html(pageHtml({ view: 'setup', cfg, setupReason: 'Noxc 侧尚未登记 Netloc 应用凭据，请到「站点设置」填写' }), 503);
+  const state = randomToken(24);
+  const verifier = randomToken(48);
+  const challenge = await sha256B64(verifier);
+  const next = String(c.req.query('next') || '/console');
+  const safe = next.startsWith('/') && !next.startsWith('//') ? next : '/console';
+  const u = new URL(cfg.noxcOrigin + '/oauth/authorize');
+  u.searchParams.set('response_type', 'code');
+  u.searchParams.set('client_id', cfg.clientId);
+  u.searchParams.set('redirect_uri', siteOrigin(c) + '/auth/noxc/callback');
+  u.searchParams.set('scope', 'user:read domains:read');
+  u.searchParams.set('state', state);
+  u.searchParams.set('code_challenge', challenge);
+  u.searchParams.set('code_challenge_method', 'S256');
+  const res = c.redirect(u.toString(), 302);
+  res.headers.append('Set-Cookie', setCookie(COOKIE_FLOW, JSON.stringify({ state, verifier, next: safe }), 600));
+  res.headers.set('Cache-Control', 'no-store');
+  return res;
 });
 app.get('/auth/noxc/callback', async (c) => {
-  const s = store(c);
   const q: any = c.req.query();
-  if (q.error) return c.html(pageHtml({ view: 'login', user: null, cfg: null, loginError: String(q.error_description || q.error) }), 400);
-  const st = await consumeState(s, String(q.state || ''));
-  if (!st || !q.code) return fail(c, '授权状态无效或已过期，请重新登录', 400);
-  const t: any = await exchangeCode(s, env(c), String(q.code), String(st.verifier));
-  if (!t || !t.access_token) return fail(c, '换取 Noxc 令牌失败', 502);
-  const info: any = await noxcUserinfo(s, env(c), String(t.access_token));
-  if (!info || !info.sub) return fail(c, '读取 Noxc 用户资料失败', 502);
-  const exists = await userByNoxcSub(s, String(info.sub));
-  let user: any;
-  if (exists) {
-    await s.update('users', { id: 'eq.' + exists.id },
-      { email: String(info.email || ''), name: String(info.name || ''), last_login_at: now() });
-    user = { ...exists, email: String(info.email || ''), name: String(info.name || '') };
-  } else {
-    const all = await s.select('users', { select: 'id', limit: 1 });
-    const first = all.length === 0;
-    const r: any = await s.insert('users', {
-      noxc_sub: String(info.sub), email: String(info.email || ''), name: String(info.name || ''),
-      role: first ? 'admin' : 'user', quota: 5, created_at: now(), last_login_at: now(),
-    });
-    user = { id: Number(r?.id || 0), noxc_sub: String(info.sub), email: String(info.email || ''),
-      name: String(info.name || ''), role: first ? 'admin' : 'user', quota: 5 };
-  }
-  const token = await createSession(s, Number(user.id), String(t.access_token));
-  const res = c.redirect(String(st.next || '/console'), 302);
-  res.headers.set('Set-Cookie', sessionCookie(token));
+  if (q.error) return c.html(pageHtml({ view: 'login', cfg: null, loginError: String(q.error_description || q.error) }), 400);
+  let flow: any = null;
+  try { flow = JSON.parse(cookie(c.req.raw, COOKIE_FLOW)); } catch { /* 无效 flow */ }
+  if (!flow || flow.state !== q.state || !q.code) return fail(c, '授权状态无效或已过期，请重新登录', 400);
+  const r = await fetch(noxcOrigin(c) + '/api/netloc/token', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: String(q.code), code_verifier: flow.verifier,
+      redirect_uri: siteOrigin(c) + '/auth/noxc/callback' }),
+  });
+  const j: any = await r.json().catch(() => null);
+  if (!r.ok || !j?.access_token) return fail(c, String(j?.error || '换取 Noxc 令牌失败'), 502);
+  const res = c.redirect(String(flow.next || '/console'), 302);
+  res.headers.append('Set-Cookie', setCookie(COOKIE_TOKEN, String(j.access_token)));
+  res.headers.append('Set-Cookie', clearCookie(COOKIE_FLOW));
   res.headers.set('Cache-Control', 'no-store');
   return res;
 });
 app.get('/logout', async (c) => {
-  const s = store(c);
-  const t = cookieToken(c.req.raw);
-  if (s.ready && t) await s.remove('sessions', { token: 'eq.' + t }).catch(() => {});
   const res = c.redirect('/', 302);
-  res.headers.set('Set-Cookie', clearCookie());
+  res.headers.append('Set-Cookie', clearCookie(COOKIE_TOKEN));
   return res;
 });
 
-/* ── 公开只读 ─────────────────────────────────────────────────── */
+/* ── 一切 API 都经 noxc ───────────────────────────────────────── */
+app.get('/api/config', async (c) => proxy(c, '/config', { method: 'GET' }, false));
 app.get('/api/health', async (c) => {
-  const s = store(c);
-  return ok(c, { service: 'nlocdomain', root: ROOT_SUFFIX, platform: 'vercel / netlify',
-    storage: 'supabase', noxc: 'https://noxc.uk', dbReachable: s.ready ? await s.reachable() : false });
+  const cfg = await netlocConfig(c);
+  return ok(c, { service: 'Netloc', brand: cfg?.brand || 'Netloc', root: 'nloc.im',
+    platform: 'vercel / netlify', storage: 'noxc api → d1 + supabase',
+    noxcOrigin: noxcOrigin(c), noxcReady: !!cfg, db: cfg?.storage || null });
 });
-app.get('/api/config', async (c) => {
-  const s = store(c);
-  const cfg = s.ready ? await configOf(s, env(c)).catch(() => null) : null;
-  return ok(c, {
-    root: ROOT_SUFFIX, recordTypes: RECORD_TYPES, ttlChoices: TTL_CHOICES,
-    noxcOrigin: cfg?.noxcOrigin || 'https://noxc.uk', siteOrigin: cfg?.siteOrigin || 'https://nloc.im',
-    oauthReady: !!(cfg?.clientId && cfg?.clientSecret), oauthScopes: OAUTH_SCOPES,
-    docs: 'https://docs.noxc.uk',
-  });
-});
-app.get('/api/whois', async (c) => {
-  const s = store(c);
-  const fqdn = String(c.req.query('domain') || '').toLowerCase().replace(/\.$/, '');
-  if (!suffixOf(fqdn)) return fail(c, '仅支持查询 .' + ROOT_SUFFIX + ' 域名');
-  if (!s.ready) return ok(c, { domain: fqdn, available: true, registered: false });
-  const d: any = await s.first('subdomains', { select: 'fqdn,status,created_at,user_id', fqdn: 'eq.' + fqdn });
-  if (!d) return ok(c, { domain: fqdn, available: true, registered: false });
-  const u: any = await s.first('users', { select: 'name', id: 'eq.' + d.user_id });
-  return ok(c, { domain: fqdn, available: false, registered: true,
-    status: String(d.status), holder: String(u?.name || ''), created_at: Number(d.created_at) });
-});
-
-/* ── 会话内 API ───────────────────────────────────────────────── */
-app.get('/api/me', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  return ok(c, { user: { id: u.id, email: u.email, name: u.name, role: u.role, quota: u.quota, noxc_sub: u.noxc_sub } });
-});
-app.get('/api/domains', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  const s = store(c);
-  const rows = await s.select('subdomains', { select: 'id,fqdn,label,status,source,noxc_fqdn,created_at,expires_at',
-    user_id: 'eq.' + u.id, order: 'created_at.desc' });
-  return ok(c, { domains: rows.map((d: any) => ({ ...d, transferred: d.source === 'noxc' })) });
-});
-app.post('/api/domains', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (!guard(c)) return fail(c, '来源校验失败', 403);
-  const s = store(c);
-  const b: any = await c.req.json().catch(() => ({}));
-  const label = String(b.label || '').toLowerCase();
-  if (!labelOk(label)) return fail(c, '前缀至少 2 个字符，只能用小写字母、数字与连字符');
-  const fqdn = fqdnOf(label);
-  if (await s.first('subdomains', { select: 'id', fqdn: 'eq.' + fqdn })) return fail(c, '该域名已被注册');
-  if (Number(u.quota) >= 0) {
-    const rows = await s.select('subdomains', { select: 'id', user_id: 'eq.' + u.id });
-    if (rows.length >= Number(u.quota)) return fail(c, '域名配额已用完');
-  }
-  await s.insert('subdomains', { fqdn, label, user_id: u.id, status: 'active', source: 'local',
-    noxc_fqdn: '', created_at: now(), expires_at: now() + 365 * DAY });
-  return ok(c, { domain: fqdn });
-});
-app.delete('/api/domains/:fqdn', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (!guard(c)) return fail(c, '来源校验失败', 403);
-  const s = store(c);
-  const fqdn = decodeURIComponent(c.req.param('fqdn')).toLowerCase();
-  const d: any = await s.first('subdomains', { select: '*', fqdn: 'eq.' + fqdn });
-  if (!d) return fail(c, '域名不存在', 404);
-  if (Number(d.user_id) !== Number(u.id) && u.role !== 'admin') return fail(c, '无权操作该域名', 403);
-  await s.remove('dns_records', { domain_id: 'eq.' + d.id });
-  await s.remove('subdomains', { id: 'eq.' + d.id });
-  return ok(c, { released: fqdn });
-});
-app.get('/api/domains/:fqdn/records', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  const s = store(c);
-  const fqdn = decodeURIComponent(c.req.param('fqdn')).toLowerCase();
-  const d: any = await s.first('subdomains', { select: '*', fqdn: 'eq.' + fqdn });
-  if (!d) return fail(c, '域名不存在', 404);
-  if (Number(d.user_id) !== Number(u.id) && u.role !== 'admin') return fail(c, '无权查看该域名', 403);
-  const rows = await s.select('dns_records', { select: 'id,type,name,value,ttl,priority', domain_id: 'eq.' + d.id, order: 'id.asc' });
-  return ok(c, { records: rows });
-});
-app.post('/api/domains/:fqdn/records', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (!guard(c)) return fail(c, '来源校验失败', 403);
-  const s = store(c);
-  const fqdn = decodeURIComponent(c.req.param('fqdn')).toLowerCase();
-  const d: any = await s.first('subdomains', { select: '*', fqdn: 'eq.' + fqdn });
-  if (!d) return fail(c, '域名不存在', 404);
-  if (Number(d.user_id) !== Number(u.id)) return fail(c, '无权操作该域名', 403);
-  const b: any = await c.req.json().catch(() => ({}));
-  const type = String(b.type || '').toUpperCase();
-  const value = String(b.value || '').trim();
-  const ttl = Number(b.ttl || 3600);
-  const err = validateRecord(type, value, ttl);
-  if (err) return fail(c, err);
-  await s.insert('dns_records', { domain_id: d.id, type, name: String(b.name || '@').slice(0, 120),
-    value, ttl, priority: b.priority == null ? null : Number(b.priority), created_at: now() });
-  return ok(c, { added: type });
-});
-app.delete('/api/domains/:fqdn/records/:id', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (!guard(c)) return fail(c, '来源校验失败', 403);
-  const s = store(c);
-  const fqdn = decodeURIComponent(c.req.param('fqdn')).toLowerCase();
-  const d: any = await s.first('subdomains', { select: '*', fqdn: 'eq.' + fqdn });
-  if (!d) return fail(c, '域名不存在', 404);
-  if (Number(d.user_id) !== Number(u.id)) return fail(c, '无权操作该域名', 403);
-  await s.remove('dns_records', { id: 'eq.' + Number(c.req.param('id')), domain_id: 'eq.' + d.id });
-  return ok(c, { deleted: true });
-});
-
-/* ── 从 Noxc 转移：必须已登录 nlocdomain（即 Noxc OAuth）账号 ──── */
-app.get('/api/transfer/preview', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  const s = store(c);
-  const fqdn = String(c.req.query('fqdn') || '').toLowerCase().replace(/\.$/, '');
-  if (!suffixOf(fqdn)) return ok(c, { eligible: false, reason: '仅支持转移 .' + ROOT_SUFFIX + ' 域名' });
-  const local: any = await s.first('subdomains', { select: 'id,source', fqdn: 'eq.' + fqdn });
-  if (local) return ok(c, { eligible: false, reason: local.source === 'noxc' ? '该域名已转移至 nlocdomain' : '该域名已在 nlocdomain 注册' });
-  const info: any = await noxcUserinfo(s, env(c), String(u.noxcAccessToken || ''));
-  if (!info) return ok(c, { eligible: false, reason: 'Noxc 登录已过期，请重新登录后再转移' });
-  const owned = (Array.isArray(info.domains) ? info.domains : [])
-    .some((d: any) => String(d.fqdn).toLowerCase() === fqdn && String(d.status) !== 'rejected');
-  if (!owned) return ok(c, { eligible: false, reason: 'Noxc 账号下查不到该域名，无法转移' });
-  return ok(c, { eligible: true, fqdn, noxcAccount: String(info.email || '') });
-});
-app.post('/api/transfer', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (!guard(c)) return fail(c, '来源校验失败', 403);
-  const s = store(c);
-  const b: any = await c.req.json().catch(() => ({}));
-  const fqdn = String(b.fqdn || '').toLowerCase().replace(/\.$/, '');
-  if (!suffixOf(fqdn)) return fail(c, '仅支持转移 .' + ROOT_SUFFIX + ' 域名');
-  /* 每次执行都重新向 Noxc 核验，不信任前端传来的判定 */
-  const info: any = await noxcUserinfo(s, env(c), String(u.noxcAccessToken || ''));
-  if (!info || String(info.sub) !== String(u.noxc_sub)) return fail(c, 'Noxc 登录已过期或账号不一致，请重新登录', 401);
-  const owned = (Array.isArray(info.domains) ? info.domains : [])
-    .some((d: any) => String(d.fqdn).toLowerCase() === fqdn && String(d.status) !== 'rejected');
-  if (!owned) return fail(c, 'Noxc 账号下查不到该域名，无法转移');
-  if (await s.first('subdomains', { select: 'id,source', fqdn: 'eq.' + fqdn }))
-    return fail(c, '该域名已在本站存在');
-  const label = fqdn.slice(0, -(ROOT_SUFFIX.length + 1));
-  await s.insert('subdomains', { fqdn, label, user_id: u.id, status: 'active', source: 'noxc',
-    noxc_fqdn: fqdn, created_at: now(), expires_at: now() + 365 * DAY });
-  await s.insert('transfer_log', { fqdn, user_id: u.id, noxc_sub: String(u.noxc_sub), created_at: now() });
-  return ok(c, { transferred: fqdn, note: '请回 Noxc 控制台释放原域名，避免两边同时占用' });
-});
-
-/* ── 后台设置（首个 Noxc 登录用户为 admin）───────────────────── */
-app.get('/api/admin/settings', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (u.role !== 'admin') return fail(c, '需要管理员权限', 403);
-  const s = store(c);
-  const cfg = await configOf(s, env(c));
-  const get = async (k: string) => {
-    const r = await s.first('settings', { select: 'value', key: 'eq.' + k });
-    return r ? String(r.value) : String(env(c)[k] || '');
-  };
-  return ok(c, { settings: {
-    noxc_origin: cfg.noxcOrigin, site_origin: cfg.siteOrigin,
-    noxc_client_id: cfg.clientId, noxc_client_secret: cfg.clientSecret ? '已配置' : '',
-    supabase_url: s.url, supabase_schema: s.schema, table_prefix: s.prefix,
-    supabase_service_role_key: s.key ? '已配置' : '',
-  } });
-});
-app.post('/api/admin/settings', async (c) => {
-  const u = await requireUser(c);
-  if (!u) return fail(c, '请先登录 nlocdomain 账号', 401);
-  if (u.role !== 'admin') return fail(c, '需要管理员权限', 403);
-  if (!guard(c)) return fail(c, '来源校验失败', 403);
-  const s = store(c);
-  const b: any = await c.req.json().catch(() => ({}));
-  /* 只收配置项；Supabase 连接参数由平台环境变量提供，不允许后台改写 */
-  const map: Record<string, string> = {
-    noxc_origin: 'NOXC_ORIGIN', site_origin: 'SITE_ORIGIN',
-    noxc_client_id: 'NOXC_CLIENT_ID', noxc_client_secret: 'NOXC_CLIENT_SECRET',
-  };
-  for (const [k, key] of Object.entries(map)) {
-    if (b[k] === undefined || b[k] === '已配置') continue;
-    const v = String(b[k]).trim();
-    if (key.endsWith('ORIGIN') && v && !/^https:\/\/[a-z0-9.-]+$/i.test(v)) return fail(c, k + ' 格式不正确');
-    if (v.length > 200) return fail(c, k + ' 过长');
-    await setSetting(s, key, v === 'clear' ? '' : v);
-  }
-  return ok(c, { saved: true });
-});
+app.get('/api/whois', async (c) => proxy(c, '/whois', { method: 'GET' }, false));
+app.get('/api/me', async (c) => proxy(c, '/me'));
+app.get('/api/domains', async (c) => proxy(c, '/domains'));
+app.get('/api/check', async (c) => proxy(c, '/check'));
+app.post('/api/domains', async (c) => proxy(c, '/domains', { method: 'POST', body: JSON.stringify(await c.req.json().catch(() => ({}))) }));
+app.delete('/api/domains/:fqdn', async (c) => proxy(c, '/domains/' + encodeURIComponent(c.req.param('fqdn')), { method: 'DELETE' }));
+app.get('/api/domains/:fqdn/records', async (c) => proxy(c, '/domains/' + encodeURIComponent(c.req.param('fqdn')) + '/records'));
+app.post('/api/domains/:fqdn/records', async (c) => proxy(c, '/domains/' + encodeURIComponent(c.req.param('fqdn')) + '/records',
+  { method: 'POST', body: JSON.stringify(await c.req.json().catch(() => ({}))) }));
+app.delete('/api/domains/:fqdn/records/:id', async (c) => proxy(c,
+  '/domains/' + encodeURIComponent(c.req.param('fqdn')) + '/records/' + c.req.param('id'), { method: 'DELETE' }));
+app.get('/api/transfer/preview', async (c) => proxy(c, '/transfer/preview'));
+app.post('/api/transfer', async (c) => proxy(c, '/transfer',
+  { method: 'POST', body: JSON.stringify(await c.req.json().catch(() => ({}))) }));
+app.get('/api/admin/settings', async (c) => proxy(c, '/admin/settings'));
+app.post('/api/admin/settings', async (c) => proxy(c, '/admin/settings',
+  { method: 'POST', body: JSON.stringify(await c.req.json().catch(() => ({}))) }));
 
 export default app;

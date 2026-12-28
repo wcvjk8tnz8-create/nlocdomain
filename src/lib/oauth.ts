@@ -1,12 +1,11 @@
-import { Store, configOf } from './store.js';
-import type { Env } from './env.js';
+import type { SiteConfig } from './config.js';
+import { Store } from './store.js';
 import { randomToken, sha256B64 } from './auth.js';
 
 /** Noxc OAuth 只提供 user:read / domains:read 两个只读 scope，绝不请求写权限。 */
 export const OAUTH_SCOPES = 'user:read domains:read';
 
-export async function authorizeUrl(s: Store, env: Env, next = '/console'): Promise<string> {
-  const cfg = await configOf(s, env);
+export async function authorizeUrl(cfg: SiteConfig, s: Store, next = '/console'): Promise<string> {
   const state = randomToken(24);
   const verifier = randomToken(48);
   const challenge = await sha256B64(verifier);
@@ -29,8 +28,7 @@ export async function consumeState(s: Store, state: string): Promise<any | null>
   if (Date.now() - Number(r.created_at) > 10 * 60 * 1000) return null;
   return r;
 }
-export async function exchangeCode(s: Store, env: Env, code: string, verifier: string): Promise<any | null> {
-  const cfg = await configOf(s, env);
+export async function exchangeCode(cfg: SiteConfig, code: string, verifier: string): Promise<any | null> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code', code,
     redirect_uri: cfg.siteOrigin + '/auth/noxc/callback',
@@ -44,9 +42,8 @@ export async function exchangeCode(s: Store, env: Env, code: string, verifier: s
   return await r.json().catch(() => null);
 }
 /** 用 Noxc 下发的 access_token 查 userinfo：domains 数组是转移归属核验的唯一凭据。 */
-export async function noxcUserinfo(s: Store, env: Env, token: string): Promise<any | null> {
+export async function noxcUserinfo(cfg: SiteConfig, token: string): Promise<any | null> {
   if (!token) return null;
-  const cfg = await configOf(s, env);
   const r = await fetch(cfg.noxcOrigin + '/oauth/userinfo', { headers: { authorization: 'Bearer ' + token } });
   if (!r.ok) return null;
   return await r.json().catch(() => null);

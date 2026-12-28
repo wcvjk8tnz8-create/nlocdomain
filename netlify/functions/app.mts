@@ -30,10 +30,14 @@ export async function handler(event: Event): Promise<any> {
     const res: Response = await app.fetch(req, loadEnv());
     const headers: Record<string, string> = {};
     res.headers.forEach((v, k) => { if (k.toLowerCase() !== 'set-cookie') headers[k] = v; });
-    const setCookie = res.headers.get('set-cookie');
+    /* 回调会一次下发 nl_token 与清 nl_flow 两个 Set-Cookie；Headers 会把它们
+       合并成一行，必须取原始数组，否则登录 cookie 会被丢掉。 */
+    const setCookies: string[] = typeof (res.headers as any).getSetCookie === 'function'
+      ? (res.headers as any).getSetCookie()
+      : (res.headers.get('set-cookie') ? [String(res.headers.get('set-cookie'))] : []);
     return {
       statusCode: res.status, headers,
-      ...(setCookie ? { multiValueHeaders: { 'Set-Cookie': [setCookie] } } : {}),
+      ...(setCookies.length ? { multiValueHeaders: { 'Set-Cookie': setCookies } } : {}),
       body: await res.text(),
     };
   } catch (e: any) {
