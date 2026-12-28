@@ -85,6 +85,47 @@ export function homeHtml(u: any): string {
 </div></footer>`;
 }
 
+/* ── 公开 WHOIS 页（无需登录） ────────────────────────────────── */
+export function whoisHtml(opts: any = {}): string {
+  const pre = ESC(String(opts.domain || '').toLowerCase());
+  return `<header class="lp-top">
+  <a class="brand" href="/"><i>N</i><span>Netloc<small>FREE SUBDOMAIN SERVICE</small></span></a>
+  <nav class="lp-nav">
+    <a href="/#features" data-en="Features">功能</a>
+    <a href="/#stats" data-en="Platform">平台</a>
+    <a href="/whois" class="on" data-en="WHOIS">WHOIS</a>
+    <a href="https://docs.noxc.uk" target="_blank" rel="noopener" data-en="Docs ↗">服务文档 ↗</a>
+  </nav>
+  ${langBar}
+  <a class="btn" href="/login" data-en="Sign in with Noxc">使用 Noxc 账号登录</a>
+</header>
+<main><section class="sec" style="border-top:0"><div class="wrap" style="max-width:760px">
+  <p class="kicker" data-en="PUBLIC · READ ONLY">公开 · 只读</p>
+  <h2 data-en="WHOIS lookup">WHOIS 查询</h2>
+  <p class="sdesc" data-en="Check the status of any .nloc.im name without signing in. Holder information is masked. Results come from the Noxc API over its D1 / Supabase dual store.">无需登录即可查询任意 .nloc.im 域名状态，持有人信息按口径脱敏。数据经 Noxc API 读取 D1 / Supabase 双源。</p>
+  <div class="checker"><input id="wDomain" placeholder="例如 myblog.nloc.im 或 myblog" data-en-ph="e.g. myblog.nloc.im or myblog" maxlength="253" aria-label="域名" value="${pre}">
+    <button id="wBtn" data-en="Look up">查询</button></div>
+  <div class="msg" id="wMsg"></div>
+  <div id="wOut"></div>
+  <div class="card"><h2 data-en="About this lookup">关于本查询</h2>
+    <div class="kv"><span data-en="Access">访问</span><b data-en="Public, no sign-in">公开，无需登录</b></div>
+    <div class="kv"><span data-en="Suffix">后缀</span><b>.nloc.im</b></div>
+    <div class="kv"><span data-en="Holder">持有人</span><b data-en="Masked">按口径脱敏</b></div>
+    <div class="kv"><span data-en="Data source">数据来源</span><b>Noxc API · D1 / Supabase</b></div>
+    <div class="alert" style="margin-top:14px" data-en="This is a read-only status lookup, not a registrar WHOIS service. To register an available name, sign in with your Noxc account and submit it in the console.">这是只读状态查询，不是注册商 WHOIS 服务。要注册可申请的域名，请用 Noxc 账号登录后在控制台提交。</div>
+    <div class="row" style="margin-top:14px"><a class="btn" href="/login" data-en="Sign in to register →">登录后注册 →</a><a class="btn" href="/transfer" data-en="Transfer a domain →">域名转移 →</a><a class="btn" href="https://docs.noxc.uk" target="_blank" rel="noopener" data-en="Service docs ↗">服务文档 ↗</a></div>
+  </div>
+</div></section></main>
+<footer class="lp-foot"><div class="wrap">
+  <div class="row"><a href="/login" data-en="Register / sign in">注册 / 登录</a><a href="/whois" data-en="WHOIS">WHOIS 查询</a>
+   <a href="https://docs.noxc.uk" data-en="Service docs">服务文档</a><a href="https://nic.299282.xyz/terms" data-en="Terms of Service">服务条款</a>
+   <a href="https://nic.299282.xyz/report" data-en="Report abuse">举报滥用</a></div>
+  <div class="roots"><span>meoy.top</span><span>v-1.top</span><span>noxc.uk</span><span>noxc.cc</span><span class="cur">nloc.im</span></div>
+  <div class="copyright">© 2026 Netloc · <span data-en="Hosted with Noxc federation">与 Noxc 互联</span></div>
+</div></footer>`;
+}
+
+
 /* ── 登录 / 连接向导 ─────────────────────────────────────────── */
 export function loginHtml(err = ''): string {
   return `<section class="center"><div class="panel narrow">

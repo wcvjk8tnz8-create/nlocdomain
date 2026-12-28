@@ -2,6 +2,6 @@
 import { app } from '../src/app.js';
 import { loadEnv } from '../src/lib/env.js';
 
-export const config = { runtime: 'edge' };
+export const runtime = 'edge';
 
 export default async (request: Request): Promise<Response> => await app.fetch(request, loadEnv());

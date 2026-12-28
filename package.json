@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Netloc（nlocdomain）· nic.nloc.im 子域名分发平台（Vercel / Netlify，数据经 Noxc API）",
   "scripts": {
-    "build": "node scripts/regression.mjs",
+    "build": "npm run bundle:check && node scripts/regression.mjs",
     "test": "node scripts/regression.mjs",
     "typecheck": "tsc --noEmit",
     "bundle:check": "esbuild api/index.ts --bundle --platform=browser --format=esm --outfile=.vercel-bundle-check.js && esbuild netlify/functions/app.mts --bundle --platform=node --format=esm --packages=external --outfile=.netlify-bundle-check.mjs"

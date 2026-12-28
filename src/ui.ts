@@ -5,8 +5,8 @@
  * 零外部资源，Vercel Edge / Netlify Functions 直接直出 HTML。
  */
 import { CSS } from './ui.css.js';
-import { homeHtml, loginHtml, setupHtml, consoleHtml } from './ui.templates.js';
-import { JS } from './ui-client.js';
+import { homeHtml, loginHtml, setupHtml, consoleHtml, whoisHtml } from './ui.templates.js';
+import { JS, PUBLIC_JS } from './ui-client.js';
 
 export function pageHtml(opts: any): string {
   const view = opts.view || 'home';
@@ -14,10 +14,13 @@ export function pageHtml(opts: any): string {
   if (view === 'console' || view === 'transfer') {
     body = consoleHtml(opts.user);
     boot = `<script>window.__view=${JSON.stringify(view)};window.__trFqdn=${JSON.stringify(String(opts.fqdn||''))};</script>` + '<' + 'script>' + JS + '</' + 'script>';
-  } else if (view === 'login') body = loginHtml(String(opts.loginError || ''));
+  }
+  else if (view === 'whois') { body = whoisHtml({ domain: String(opts.domain || '') }); boot = '<' + 'script>' + PUBLIC_JS + '</' + 'script>'; }
+  else if (view === 'login') body = loginHtml(String(opts.loginError || ''));
   else if (view === 'setup') { body = setupHtml(opts); boot = '<' + 'script>' + JS + '</' + 'script>'; }
-  else body = homeHtml(opts.user);
+  else { body = homeHtml(opts.user); boot = '<' + 'script>' + PUBLIC_JS + '</' + 'script>'; }
   const title = view==='home' ? 'nloc.im · Netloc' :
+    view==='whois' ? 'WHOIS 查询 · Netloc' :
     view==='setup' ? '连接设置 · Netloc' :
     view==='login' ? '登录 · Netloc' : '控制台 · Netloc';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">

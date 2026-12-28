@@ -214,7 +214,77 @@ export const JS = String.raw`
     '<div class="alert" style="margin-top:14px">'+(en()?'Authoritative DNS is hosted by Spaceship. Records in this console are kept in Supabase; publishing to the provider is enabled progressively.':'权威 DNS 由 Spaceship 托管。控制台里的记录存于 Supabase，下发到服务商按后台配置逐步开启。')+'</div>';
   }
  }
- Promise.all([loadCfg(),loadMe(),refresh()]).catch(function(){});
- view(window.__view||'dashboard');
+ /* 控制台初始化只在有控制台 DOM 时跑；公开页（首页 / WHOIS）不触发登录态请求 */
+ if($('#vDashboard')){
+  Promise.all([loadCfg(),loadMe(),refresh()]).catch(function(){});
+  view(window.__view||'dashboard');
+ }
+})();
+`;
+
+
+/** 公开页脚本：只做语言切换、主题、落地页查名、WHOIS 查询。
+    与控制台 JS 分开，避免在公开页调用需要登录的控制台函数。 */
+export const PUBLIC_JS = String.raw`
+(function(){
+ var $=function(s){return document.querySelector(s)}, $$=function(s){return [].slice.call(document.querySelectorAll(s))};
+ var E=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')};
+ var en=function(){try{return localStorage.getItem('nloc_lang')==='en'}catch(e){return false}};
+ var api=function(p){return fetch(p,{headers:{'content-type':'application/json'}}).then(function(r){return r.json().catch(function(){return {}})})};
+ function applyLang(){
+  var isEn=en();
+  $$('[data-en]').forEach(function(e){if(!e.getAttribute('data-zh'))e.setAttribute('data-zh',e.textContent);e.textContent=isEn?e.getAttribute('data-en'):e.getAttribute('data-zh')});
+  $$('[data-en-ph]').forEach(function(e){if(!e.getAttribute('data-zh-ph'))e.setAttribute('data-zh-ph',e.getAttribute('placeholder')||'');e.setAttribute('placeholder',isEn?e.getAttribute('data-en-ph'):e.getAttribute('data-zh-ph'))});
+  $$('.lang button').forEach(function(b){b.classList.toggle('on',b.dataset.lang===(isEn?'en':'zh'))});
+  document.documentElement.lang=isEn?'en':'zh-CN';
+ }
+ $$('.lang button').forEach(function(b){b.addEventListener('click',function(){try{localStorage.setItem('nloc_lang',b.dataset.lang)}catch(e){};applyLang();if($('#wDomain')&&$('#wDomain').value.trim())lookup()})});
+ function applyTheme(){var l;try{l=localStorage.getItem('nloc_theme')}catch(e){};document.body.classList.toggle('light',l==='light')}
+ if($('#themeBtn'))$('#themeBtn').addEventListener('click',function(){var l=document.body.classList.toggle('light');try{localStorage.setItem('nloc_theme',l?'light':'dark')}catch(e){}});
+ applyTheme();applyLang();
+ function msg(s,t,bad){var e=$(s);if(!e)return;e.textContent=t||'';e.className='msg '+(t?(bad?'err':'ok'):'')}
+ /* 落地页：查名（与 WHOIS 同一数据源） */
+ if($('#lpCheck'))$('#lpCheck').addEventListener('click',function(){
+  var l=$('#lpLabel').value.trim().toLowerCase().replace(/\.nloc\.im$/,'');
+  if(!l){msg('#lpOut',en()?'Enter a label first':'请填写前缀',true);return}
+  api('/api/whois?domain='+encodeURIComponent(l+'.nloc.im')).then(function(r){
+   var out=$('#lpOut');
+   if(r.error){out.textContent=r.error;out.style.color='#fca5a5';return}
+   out.style.color=r.available?'#86efac':'#fcd34d';
+   out.textContent=r.available?(en()?l+'.nloc.im is available — sign in to register':l+'.nloc.im 可以注册 —— 登录后前往控制台')
+    :(en()?l+'.nloc.im is already registered':'该域名已被注册');
+  });
+ });
+ if($('#lpLabel'))$('#lpLabel').addEventListener('keydown',function(e){if(e.key==='Enter')$('#lpCheck').click()});
+ /* WHOIS 独立页：公开只读查询，不要求登录 */
+ function lookup(){
+  var f=$('#wDomain').value.trim().toLowerCase().replace(/\.$/,'');
+  if(!f){msg('#wMsg',en()?'Enter a domain':'请填写域名',true);return}
+  if(!/\.nloc\.im$/.test(f))f=f+'.nloc.im';
+  if($('#wDomain'))$('#wDomain').value=f;
+  msg('#wMsg',en()?'Looking up…':'查询中…');
+  api('/api/whois?domain='+encodeURIComponent(f)).then(function(r){
+   msg('#wMsg','');
+   var box=$('#wOut');if(!box)return;
+   if(r.error||r.success===false){box.innerHTML='<div class="alert">'+E(r.error||'查询失败')+'</div>';return}
+   var rows=[];
+   rows.push([en()?'Domain':'域名',E(r.domain||f)]);
+   rows.push([en()?'Status':'状态',r.available
+     ? '<span class="badge ok"><span class="dot"></span>'+(en()?'Available':'可注册')+'</span>'
+     : '<span class="badge warn"><span class="dot"></span>'+E(r.status||'registered')+'</span>']);
+   if(!r.available){
+    rows.push([en()?'Holder':'持有人',E(r.holder||'—')]);
+    if(r.created_at)rows.push([en()?'Registered at':'注册时间',E(new Date(Number(r.created_at)).toLocaleString())]);
+   }
+   box.innerHTML='<div class="card" style="margin-top:18px"><div class="cardhead"><h2>'+(en()?'Lookup result':'查询结果')+'</h2></div>'+
+    rows.map(function(x){return '<div class="kv"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>'}).join('')+
+    (r.available?'<div class="alert ok" style="margin-top:14px">'+(en()?'This name is available. Sign in to register it.':'该域名可以注册，登录后在控制台提交。')+'</div>':'')+
+    '</div>';
+  }).catch(function(){msg('#wMsg',en()?'Lookup failed':'查询失败',true)});
+ }
+ if($('#wBtn'))$('#wBtn').addEventListener('click',lookup);
+ if($('#btnWhois'))$('#btnWhois').addEventListener('click',lookup);
+ if($('#wDomain'))$('#wDomain').addEventListener('keydown',function(e){if(e.key==='Enter')lookup()});
+ if($('#wDomain')&&$('#wDomain').value.trim())lookup();
 })();
 `;

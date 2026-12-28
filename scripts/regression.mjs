@@ -27,8 +27,8 @@ const deploy = read('.github/workflows/deploy.yml');
 /* A · 部署目标：Vercel / Netlify，零 Workers / D1 / Supabase */
 check(has('vercel.json') && has('api/index.ts'), 'A1 Vercel 配置与 Edge 入口');
 check(has('netlify.toml') && has('netlify/functions/app.mts'), 'A2 Netlify 配置与 Functions 入口');
-check(ventry.includes("runtime: 'edge'") && ventry.includes('app.fetch'), 'A3 Vercel Edge 入口');
-check(vercel.includes('"destination": "/api/index"'), 'A4 Vercel 全站 rewrite');
+check(ventry.includes("runtime = 'edge'") && ventry.includes('app.fetch'), 'A3 Vercel Edge 入口');
+check(vercel.includes('"use": "@vercel/edge"') && vercel.includes('"/api/index"'), 'A4 Vercel 明确用 Edge builder 构建入口并全站路由');
 check(netlify.includes('/.netlify/functions/app') && netlify.includes('force = true'), 'A5 Netlify 全站交函数');
 check(nentry.includes('toRequest') && nentry.includes('app.fetch'), 'A6 Netlify event→Web Request 适配');
 check(nentry.includes('Set-Cookie'), 'A7 Netlify 回写会话 cookie');
@@ -55,6 +55,10 @@ check(ui.includes('oauthAppRegistered'), 'B15 后台连接状态显示 OAuth 应
 check(app.includes("return 'https://nic.nloc.im'"), 'B11 Netloc 站点兜底地址 nic.nloc.im');
 check(ui.includes('https://nic.299282.xyz') && ui.includes('https://nic.nloc.im/auth/noxc/callback'), 'B12 页面链接与回调指向真实域名');
 check(readme.includes('nic.299282.xyz') && readme.includes('nic.nloc.im'), 'B13 README 标注官网与 Netloc 站点');
+check(app.includes("app.get('/whois'") && ui.includes('function whoisHtml('), 'B16 导航指向的 /whois 是真页面，不是 404');
+check(ui.includes('PUBLIC_JS') && ui.includes('btnWhois'), 'B17 公开页自带查询脚本（首页查名与 WHOIS 都能真用）');
+check(vercel.includes('@vercel/edge') && vercel.includes('"routes"'), 'B18 Vercel 构建产出真 Edge 函数');
+check(pkg.scripts['build'].includes('bundle:check'), 'B19 构建命令真打包');
 
 /* C · 品牌 Netloc、后缀铁律 */
 check(/brand: cfg\?\.brand \|\| 'Netloc'/.test(app), 'C1 health 品牌 Netloc');
@@ -67,7 +71,7 @@ check(ui.includes('HiDNS') || ui.includes('--blue:#3b82f6'), 'C7 HiDNS 风格深
 check(ui.includes('@media(max-width:700px)'), 'C8 手机适配');
 check(!/fonts\.googleapis|<script src=/.test(ui), 'C9 零外部资源');
 check(!has('src/ui.js.ts') && ui.includes("from './ui-client.js'"), 'C11 无 ui.js.ts 歧义文件名（Vercel esbuild 会误解析）');
-check(pkg.scripts['bundle:check'] && /z146|Vercel/.test(deploy) || pkg.scripts['bundle:check'], 'C12 打包检查进构建命令');
+check(pkg.scripts['bundle:check'] && /bundle:check/.test(pkg.scripts['build'] || ''), 'C12 打包检查进构建命令（不再是空跑）');
 check(ui.includes('域名详情') || ui.includes('drawer') || ui.includes('Drawer'), 'C10 界面不止骨架（详情抽屉）');
 
 /* D · 转移必须登录 Netloc（Noxc 账号） */
@@ -91,6 +95,8 @@ const b2 = app.replace("const DEFAULT_ORIGIN = 'https://nic.299282.xyz'", '');
 check(b2 !== app, 'F2 撤掉默认地址会被 B1 抓到');
 const b3 = app.replace("brand: cfg?.brand || 'Netloc'", '');
 check(b3 !== app, 'F3 撤掉品牌会被 C1 抓到');
+const b6 = app.replace("app.get('/whois'", "app.get('/missing-whois'");
+check(b6 !== app, 'F6 删掉 WHOIS 页会被 B16 抓到');
 const b5 = app.replace('cfg.redirectUris', 'null');
 check(b5 !== app, 'F5 撤掉后台回调配置会被 B14 抓到');
 const b4 = ui.replace('Netloc', 'X', 1);

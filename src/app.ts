@@ -82,6 +82,8 @@ async function netlocConfig(c: any): Promise<any> {
 /* ── 页面 ─────────────────────────────────────────────────────── */
 app.get('/', async (c) => c.html(pageHtml({ view: 'home', cfg: await netlocConfig(c),
   logged: !!cookie(c.req.raw, COOKIE_TOKEN) })));
+app.get('/whois', async (c) => c.html(pageHtml({ view: 'whois', cfg: await netlocConfig(c),
+  domain: String(c.req.query('domain') || '').toLowerCase().slice(0, 253) })));
 app.get('/login', async (c) => {
   if (cookie(c.req.raw, COOKIE_TOKEN)) return c.redirect('/console', 302);
   return c.html(pageHtml({ view: 'login', cfg: await netlocConfig(c) }));
@@ -90,6 +92,8 @@ app.get('/console', async (c) => {
   if (!cookie(c.req.raw, COOKIE_TOKEN)) return c.redirect('/login', 302);
   return c.html(pageHtml({ view: 'console', cfg: await netlocConfig(c) }));
 });
+app.get('/whois', async (c) => c.html(pageHtml({ view: 'whois', cfg: await netlocConfig(c),
+  domain: String(c.req.query('domain') || '') })));
 app.get('/transfer', async (c) => {
   const fqdn = String(c.req.query('fqdn') || '').toLowerCase();
   if (!cookie(c.req.raw, COOKIE_TOKEN))

@@ -105,7 +105,7 @@ tr:last-child td{border-bottom:0}tbody tr:hover td{background:rgba(255,255,255,.
 /* 特性卡 / 落地页 */
 .lp-top{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:22px;padding:0 clamp(18px,5vw,60px);position:sticky;top:0;background:rgba(11,13,16,.88);backdrop-filter:blur(14px);z-index:20}
 .lp-nav{display:flex;gap:22px;margin-left:auto;font-size:13.5px;font-weight:600;color:var(--body);flex-wrap:wrap}
-.lp-nav a:hover{color:var(--blue)}
+.lp-nav a:hover,.lp-nav a.on{color:var(--blue)}
 .wrap{width:min(100% - 40px,1080px);margin-inline:auto}
 .hero{padding:clamp(60px,9vw,120px) 0 clamp(48px,7vw,84px);text-align:center;position:relative}
 .hero:before{content:"";position:absolute;inset:auto 0 0;height:520px;background:radial-gradient(700px 320px at 50% 0,rgba(59,130,246,.16),transparent 70%);pointer-events:none}
