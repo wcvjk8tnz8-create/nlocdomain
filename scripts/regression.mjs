@@ -11,7 +11,7 @@ const has = (p) => existsSync(join(root, p));
 const appRaw = read('src/app.ts');
 const app = appRaw;
 const code = appRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const ui = ['src/ui.ts','src/ui.css.ts','src/ui.templates.ts','src/ui.js.ts'].map(read).join('\n');
+const ui = ['src/ui.ts','src/ui.css.ts','src/ui.templates.ts','src/ui-client.ts'].map(read).join('\n');
 const auth = read('src/lib/auth.ts');
 const envL = read('src/lib/env.ts');
 const rec = read('src/lib/records.ts');
@@ -22,6 +22,7 @@ const netlify = read('netlify.toml');
 const nentry = read('netlify/functions/app.mts');
 const readme = read('README.md');
 const pkg = JSON.parse(read('package.json'));
+const deploy = read('.github/workflows/deploy.yml');
 
 /* A · 部署目标：Vercel / Netlify，零 Workers / D1 / Supabase */
 check(has('vercel.json') && has('api/index.ts'), 'A1 Vercel 配置与 Edge 入口');
@@ -32,7 +33,7 @@ check(netlify.includes('/.netlify/functions/app') && netlify.includes('force = t
 check(nentry.includes('toRequest') && nentry.includes('app.fetch'), 'A6 Netlify event→Web Request 适配');
 check(nentry.includes('Set-Cookie'), 'A7 Netlify 回写会话 cookie');
 check(envL.includes('Deno') && envL.includes('process'), 'A8 环境变量兼容两平台');
-check(!has('wrangler.toml') && !has('supabase-schema.sql') && !has('src/lib/store.ts') && !has('src/lib/config.ts') && !has('src/lib/oauth.ts'), 'A9 无 Workers / Supabase / 旧 OAuth 残留');
+check(!has('wrangler.toml') && !has('supabase-schema.sql') && !has('src/lib/store.ts') && !has('src/lib/config.ts') && !has('src/lib/oauth.ts') && !has('src/ui.js.ts'), 'A9 无 Workers / Supabase / 旧 OAuth 残留');
 check(!/SUPABASE_(URL|SERVICE_ROLE_KEY|ANON_KEY)|wrangler|dbForTable|D1Database/i.test(code), 'A10 核心不碰 Supabase / D1');
 check(!/SUPABASE_(URL|SERVICE_ROLE_KEY|ANON_KEY)/.test(readme.split('可选：')[0]), 'A11 README 主体不要求 Supabase 环境变量');
 check(readme.includes('不需要环境变量') && readme.includes('站点设置 → Netloc 互联'), 'A12 明确零环境变量、后台填配置');
@@ -60,6 +61,8 @@ check(rec.includes("'PTR'") && !rec.includes("'SSHFP'"), 'C6 Spaceship 清单（
 check(ui.includes('HiDNS') || ui.includes('--blue:#3b82f6'), 'C7 HiDNS 风格深色控制台');
 check(ui.includes('@media(max-width:700px)'), 'C8 手机适配');
 check(!/fonts\.googleapis|<script src=/.test(ui), 'C9 零外部资源');
+check(!has('src/ui.js.ts') && ui.includes("from './ui-client.js'"), 'C11 无 ui.js.ts 歧义文件名（Vercel esbuild 会误解析）');
+check(pkg.scripts['bundle:check'] && /z146|Vercel/.test(deploy) || pkg.scripts['bundle:check'], 'C12 打包检查进构建命令');
 check(ui.includes('域名详情') || ui.includes('drawer') || ui.includes('Drawer'), 'C10 界面不止骨架（详情抽屉）');
 
 /* D · 转移必须登录 Netloc（Noxc 账号） */

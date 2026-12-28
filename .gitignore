@@ -3,3 +3,5 @@ node_modules/
 dist/
 .dev.vars
 *.log
+.vercel-bundle-check.js
+.netlify-bundle-check.mjs

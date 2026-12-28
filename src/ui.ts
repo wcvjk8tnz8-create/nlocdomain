@@ -6,7 +6,7 @@
  */
 import { CSS } from './ui.css.js';
 import { homeHtml, loginHtml, setupHtml, consoleHtml } from './ui.templates.js';
-import { JS } from './ui.js.js';
+import { JS } from './ui-client.js';
 
 export function pageHtml(opts: any): string {
   const view = opts.view || 'home';

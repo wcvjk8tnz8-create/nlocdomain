@@ -7,8 +7,15 @@
   "scripts": {
     "build": "node scripts/regression.mjs",
     "test": "node scripts/regression.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bundle:check": "esbuild api/index.ts --bundle --platform=browser --format=esm --outfile=.vercel-bundle-check.js && esbuild netlify/functions/app.mts --bundle --platform=node --format=esm --packages=external --outfile=.netlify-bundle-check.mjs"
   },
-  "dependencies": { "hono": "^4.6.0" },
-  "devDependencies": { "typescript": "^5.7.0", "@types/node": "^22.0.0" }
+  "dependencies": {
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2"
+  }
 }
